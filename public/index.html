@@ -281,6 +281,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 .lk a{background:var(--ac);color:#fff;text-decoration:none;border-radius:10px;padding:10px 12px;font-weight:700;font-size:13px;white-space:nowrap}
 .lk.ok b::before{content:"公式配布元 ";color:var(--ac2);font-size:11px}
 .lk.q a{background:var(--ln)}
+.lk.bt b::before{content:"ビート販売 ";color:#ffb347;font-size:11px}
 .warnbox{background:#ffb34722;color:#ffcf8a;border-radius:12px;padding:10px;font-size:13px;margin-bottom:8px}
 .free textarea,#aCredit{width:100%;min-height:84px;background:var(--pn2);color:var(--ink);border:1px solid var(--ln);border-radius:12px;padding:10px;font:14px/1.5 "Zen Kaku Gothic New",sans-serif;-webkit-user-select:text;user-select:text}
 .steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.steps button{flex:1 1 140px}
@@ -752,9 +753,27 @@ $('#ytFree').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='fKey')setKey();
   if(b.id==='fCopy'){const v=$('#fCredit').value;try{navigator.clipboard.writeText(v).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした。長押しで選択してください'))}catch(_){toast('コピーできませんでした')}}
   if(b.id==='fImport'){pendingCredit=$('#fCredit').value;$('#file').click()}};
-function creditDraft(sn){const lines=sn.description.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  const hit=lines.filter(l=>/(music provided by|provided by|track:|song:|music:|bgm|artist|composer|credit|クレジット|楽曲|音楽|作曲|free download|license|ライセンス|creative commons|cc by)/i.test(l)).slice(0,8);
-  return hit.length?hit.join('\n'):`♪ ${sn.title}\n作者: ${sn.channelTitle}`}
+const BEAT=[[/(^|\.)beatstars\.com$|^bsta\.rs$/,'BeatStars'],[/(^|\.)airbit\.com$/,'Airbit'],[/(^|\.)traktrain\.com$/,'TrakTrain'],[/(^|\.)soundee\.com$/,'Soundee'],[/(^|\.)gumroad\.com$/,'Gumroad'],[/(^|\.)payhip\.com$/,'Payhip'],[/(^|\.)beatbrokerz\.com$/,'BeatBrokerz']];
+const SOCIAL=/(^|\.)(instagram\.com|twitter\.com|x\.com|tiktok\.com|facebook\.com|discord\.gg|discord\.com|threads\.net|open\.spotify\.com|music\.apple\.com|patreon\.com|twitch\.tv)$/;
+/* 概要欄からURLを全部拾う（https無しの「beatstars.com/…」「bsta.rs/…」も拾う） */
+function findUrls(text){const out=[];const add=u=>{u=u.replace(/[.,、。!！?？]+$/,'');if(!out.includes(u))out.push(u)};
+  (text.match(/https?:\/\/[^\s<>"'）)」』]+/g)||[]).forEach(add);
+  const bare=/(^|[\s(（「『:：|｜>])((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|rs|io|co|me|to|ly|ee|app|fm|jp|gg|link|page|store|shop)\/[^\s<>"'）)」』]*)/gi;let m;
+  while((m=bare.exec(text)))add('https://'+m[2]);return out}
+function classifyLinks(text){const ok=[],beat=[],maybe=[],other=[],seen=new Set();
+  for(const u of findUrls(text)){let host;try{host=new URL(u).hostname.replace(/^www\./,'').toLowerCase()}catch(e){continue}
+    if(/(^|\.)youtube\.com$|^youtu\.be$/.test(host)&&!/studio\.youtube/.test(host))continue;const k=host+new URL(u).pathname;if(seen.has(k))continue;seen.add(k);
+    const d=DIST.find(([re])=>re.test(host));if(d){ok.push({u,n:d[1]});continue}
+    const bt=BEAT.find(([re])=>re.test(host));if(bt){beat.push({u,n:bt[1]});continue}
+    const m=MAYBE.find(([re])=>re.test(host));if(m){maybe.push({u,n:m[1]});continue}
+    if(!SOCIAL.test(host))other.push({u,n:host})}
+  return{ok,beat,maybe,other}}
+function creditDraft(sn,isBeat){const lines=sn.description.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const hit=lines.filter(l=>/(music provided by|provided by|track:|song:|music:|bgm|artist|composer|credit|クレジット|楽曲|音楽|作曲|free download|free dl|フリー|license|ライセンス|creative commons|cc by|prod\.?|produced by|beat by)/i.test(l)&&!/^https?:\/\//.test(l)).slice(0,8);
+  if(isBeat){const m=(sn.title+'\n'+sn.description).match(/prod(?:uced)?\.?\s*(?:by)?\s*[:：]?\s*([^\s|｜()（）\[\]【】,、]+)/i);if(m)return `Prod. by ${m[1]}`}
+  if(hit.length)return hit.join('\n');
+  if(isBeat){const m=(sn.title+' '+sn.description).match(/prod(?:uced)?\.?\s*(?:by)?\s*[:：]?\s*([^\s|｜()\[\]【】]+)/i);return `Prod. by ${m?m[1]:sn.channelTitle}`}
+  return `♪ ${sn.title}\n作者: ${sn.channelTitle}`}
 /* 概要欄の取得：まず自サイトの中継サーバー（/api/yt、キーはサーバー側）→ ダメなら各自のキー */
 let proxyOK=null;
 async function viaProxy(id){const r=await fetch(`/api/yt?id=${encodeURIComponent(id)}`,{headers:{accept:'application/json'}});const ct=r.headers.get('content-type')||'';
@@ -766,14 +785,17 @@ async function freeLookup(id){const key=getKey(),my=++freeReq;freeCard('<p>概�
     if(!sn){if(!key){if(my===freeReq)freeKeyUI();return}sn=await viaKey(id,key)}}
   catch(e){if(my!==freeReq)return;freeCard(`<div class="warnbox">概要欄を取得できませんでした（${esc(e.message||'通信エラー')}）。時間をおいて試すか、自分のAPIキーを設定してください。</div><button id="fKey">APIキーを設定</button>`);return}
   if(my!==freeReq)return;
-  const urls=[...new Set((sn.description.match(/https?:\/\/[^\s<>"'）)」]+/g)||[]).map(u=>u.replace(/[.,、。]+$/,'')))],ok=[],maybe=[];
-  for(const u of urls){let host;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){continue}if(/youtube\.com$|youtu\.be$/.test(host)&&!/studio\.youtube/.test(host))continue;
-    const d=DIST.find(([re])=>re.test(host));if(d){ok.push({u,n:d[1]});continue}const m=MAYBE.find(([re])=>re.test(host));if(m)maybe.push({u,n:m[1]})}
+  const {ok,beat,maybe,other}=classifyLinks(sn.description);
   const row=(x,c)=>`<div class="lk ${c}"><span><b>${esc(x.n)}</b><small>${esc(x.u)}</small></span><a href="${esc(x.u)}" target="_blank" rel="noopener">開く</a></div>`;
+  const none=!ok.length&&!beat.length&&!maybe.length;
   freeCard(`<p>${esc(sn.title)} ／ ${esc(sn.channelTitle)}</p>`+
-    (ok.length?ok.map(x=>row(x,'ok')).join(''):'<div class="warnbox">既知のフリー音源サイトへのリンクが見つかりません。転載動画の可能性があるので、作者本人の公式ページを探してから使ってください。</div>')+
+    (ok.length?ok.map(x=>row(x,'ok')).join(''):'')+
+    (beat.length?`<p style="margin-top:8px">ビート販売サイトのリンク</p>`+beat.slice(0,5).map(x=>row(x,'bt')).join('')+
+      `<div class="warnbox" style="margin-top:6px">BeatStarsなどの「Free Download」は、<b>非営利・クレジット必須</b>の条件付きが多いです。曲を配信したり収益化したりするときは、ビートの購入（リース）が必要なことがほとんどなので、各ビートのライセンス欄を確認してください。</div>`:'')+
     (maybe.length?`<p style="margin-top:8px">その他のダウンロードらしきリンク（作者本人のものか確認してください）</p>`+maybe.slice(0,5).map(x=>row(x,'q')).join(''):'')+
-    `<p style="margin-top:12px">クレジット表記（概要欄から下書きしました。配布元の規約どおりか確認して直してください）</p><textarea id="fCredit" aria-label="クレジット表記">${esc(creditDraft(sn))}</textarea>
+    (none?'<div class="warnbox">ダウンロード用のリンクが見つかりません。転載動画の可能性があるので、作者本人の公式ページを探してから使ってください。</div>':'')+
+    (other.length?`<details style="margin-top:6px"><summary style="color:var(--mu);font-size:13px;cursor:pointer;min-height:32px">概要欄のほかのリンク（${other.length}件）</summary>${other.slice(0,10).map(x=>row(x,'q')).join('')}</details>`:'')+
+    `<p style="margin-top:12px">クレジット表記（概要欄から下書きしました。配布元の規約どおりか確認して直してください）</p><textarea id="fCredit" aria-label="クレジット表記">${esc(creditDraft(sn,beat.length>0))}</textarea>
     <p style="margin-top:10px">① 配布元を「開く」→ 規約を確認してダウンロード　② このアプリに戻って下のボタンで読み込み</p>
     <div class="steps"><button id="fImport" class="aib">② ダウンロードした音源を読込</button><button id="fCopy">クレジットをコピー</button><button id="fKey">APIキー</button></div>`)}
 $('#aCredit').oninput=e=>{const t=edT();if(t){t.credit=e.target.value;save()}};
