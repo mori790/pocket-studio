@@ -1,14 +1,27 @@
-# ポケットスタジオ
+# RapLab
 
-スマホ向けのブラウザ音楽制作アプリ（BandLab風）。
+スマホで作るビートとラップ。https://raplab.app
 
-- ドラム打ち込み・パッド演奏、鍵盤とピアノロール、ミキサー、WAV書き出し
+## 機能
+- トラック：ドラム打ち込み・パッド演奏、鍵盤とピアノロール、ミキサー、WAV書き出し
 - 音源読込＋波形エディタ（区間ループ・逆再生・速度・小節合わせ）
-- YouTube埋め込みプレーヤー（区間ループ・巻き戻し・速度・ビート同期）
+- AI耳コピ（Spotify Basic Pitch）／鼻歌→AI
+- YouTube：埋め込み再生で区間ループ・速度変更、概要欄からフリー音源の公式配布リンクとクレジットを自動検出
+- リリック（追加機能）：小節ごとの作詞、モーラ数、韻の自動色分け、韻サーチ、セクション録音
 
-公開URL: https://mori790.github.io/pocket-studio/
+## 構成
+- `public/` … アプリ本体（静的ファイル）。PWA対応（manifest / sw.js）
+- `worker/index.js` … Cloudflare Worker。`/api/yt` で YouTube Data API を中継（キーはシークレット `YT_API_KEY`）
+- `wrangler.jsonc` … Cloudflare 設定（静的アセット＋Worker、カスタムドメイン raplab.app）
 
-## AI耳コピ
-- 波形エディタの「AIで耳コピ」：選んだ区間からメロディ／コード／ベースを音符に変換
-- キー画面の「鼻歌→AI」：歌ったメロディを音符に変換
-- 採譜モデル：Spotify Basic Pitch（Apache-2.0）を `basic-pitch.js` と `model/` に同梱
+## 開発
+```
+npm install
+npx wrangler dev      # http://localhost:8787
+```
+ローカルでAPIキーを使うときは `.dev.vars` に `YT_API_KEY=...` を書く（Gitには上げない）。
+
+## ライセンス表記
+- Basic Pitch（Spotify, Apache-2.0）… `public/basic-pitch.js`, `public/model/`
+- kuromoji.js（Apache-2.0）と IPADIC … `public/kuromoji/`
+- 韻辞書 `public/rhyme.json` は IPADIC（mecab-ipadic）の語彙から生成

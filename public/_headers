@@ -1,0 +1,16 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: microphone=(self), camera=(), geolocation=()
+
+/sw.js
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/kuromoji/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/model/*
+  Cache-Control: public, max-age=2592000, immutable
