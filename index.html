@@ -194,6 +194,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
   <div class="nud"><span>終了</span><button data-n="b" data-d="-0.1">−0.1</button><button data-n="b" data-d="-0.01">−.01</button><output id="aB">0.00</output><button data-n="b" data-d="0.01">+.01</button><button data-n="b" data-d="0.1">+0.1</button></div>
   <label class="rate">速度<input type="range" id="aRate" min="0.25" max="3" step="0.01"><output id="aRateV">1.00×</output></label>
   <div class="bar"><span style="color:var(--mu);font-size:13px">区間を曲のテンポに合わせる</span><div class="seg" id="aFitBars"><button data-b="1">1小節</button><button data-b="2">2小節</button><button data-b="4">4小節</button></div></div>
+  <div class="free" style="margin-bottom:8px"><h4>クレジット表記</h4><p>投稿するときに概要欄などに貼ってください。</p><textarea id="aCredit" aria-label="クレジット表記"></textarea><div class="steps"><button id="aCopy">コピー</button></div></div>
   <div class="yt"><b>YouTubeのフリー音源を使うには</b><br>YouTube Studioの「オーディオライブラリ」で曲をダウンロードし、スタジオ画面の「＋ 音源を読込」から選んでください。YouTube動画から直接音声を抜き出すことは規約で禁止されているため、このアプリでは対応していません。<br><a href="https://www.youtube.com/audiolibrary" target="_blank" rel="noopener">オーディオライブラリを開く</a></div>
 </section>
 
@@ -210,6 +211,17 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 .ytbar input{position:absolute;inset:0;width:100%;height:36px;margin:0;accent-color:var(--ac);background:transparent}
 .ytt{display:flex;justify-content:space-between;font:500 13px Outfit;color:var(--mu)}
 .ytt b{color:var(--ink);font-size:16px}
+.free{background:var(--pn);border-radius:16px;padding:14px;margin-top:4px}
+.free h4{margin:0 0 4px;font-size:16px}.free p{margin:0 0 10px;color:var(--mu);font-size:13px}
+.lk{display:flex;align-items:center;gap:8px;background:var(--pn2);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.lk span{flex:1;display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+.lk small{color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:Outfit}
+.lk a{background:var(--ac);color:#fff;text-decoration:none;border-radius:10px;padding:10px 12px;font-weight:700;font-size:13px;white-space:nowrap}
+.lk.ok b::before{content:"公式配布元 ";color:var(--ac2);font-size:11px}
+.lk.q a{background:var(--ln)}
+.warnbox{background:#ffb34722;color:#ffcf8a;border-radius:12px;padding:10px;font-size:13px;margin-bottom:8px}
+.free textarea,#aCredit{width:100%;min-height:84px;background:var(--pn2);color:var(--ink);border:1px solid var(--ln);border-radius:12px;padding:10px;font:14px/1.5 "Zen Kaku Gothic New",sans-serif;-webkit-user-select:text;user-select:text}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.steps button{flex:1 1 140px}
 #ytRecent{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 #ytRecent button{text-align:left;background:var(--pn);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #ytRecent small{color:var(--mu);font-family:Outfit;margin-left:6px}
@@ -231,6 +243,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
     <button id="ytLink" class="tg">ビートを重ねる</button>
   </div>
   <p class="hint">「ビートを重ねる」をオンにすると、動画の再生・停止とループの頭に合わせて、自分のトラックも最初から鳴ります。動画の音を逆再生したり、書き出したり、AIに渡したりはできません（YouTubeの埋め込みプレーヤーの仕様と規約のため）。メロディを取りたいときは、イヤホンで区間ループを聴きながら「キー」画面の「鼻歌→AI」で歌うと、AIが音符にしてくれます。</p>
+  <div id="ytFree" class="free"></div>
   <div id="ytRecent"></div>
 </section>
 
@@ -437,8 +450,9 @@ $('.adds').onclick=e=>{const b=e.target.closest('[data-add]');if(!b)return;const
 const decode=ab=>new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)});
 const idb=()=>new Promise((res,rej)=>{const r=indexedDB.open('pocketstudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('audio');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 async function idbDo(mode,fn){try{const d=await idb();return await new Promise((res,rej)=>{const r=fn(d.transaction('audio',mode).objectStore('audio'));r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}catch(e){return null}}
+let pendingCredit='';
 function addAudio(buf,name,ab){const id='a'+(uid++);buffers[id]=buf;if(ab)idbDo('readwrite',s=>s.put(ab,id));
-  const t=newTrack('audio',null,{audio:id,name,a:0,b:Math.min(buf.duration,total()*stepDur()),rev:false,rate:1,loop:true});openAudio(t.id)}
+  const t=newTrack('audio',null,{audio:id,name,credit:pendingCredit||'',a:0,b:Math.min(buf.duration,total()*stepDur()),rev:false,rate:1,loop:true});pendingCredit='';openAudio(t.id)}
 $('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;ensureCtx();try{const ab=await f.arrayBuffer(),keep=ab.slice(0);addAudio(await decode(ab),f.name.replace(/\.[^.]+$/,'').slice(0,24),keep);toast('読み込みました。使いたい区間をドラッグで選んでください')}catch(err){toast('この音声ファイルは読み込めませんでした')}};
 (async()=>{const au=S.tracks.filter(t=>t.type==='audio');if(!au.length)return;try{if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();G=build(ctx)}}catch(e){return}
   for(const t of au){const ab=await idbDo('readonly',s=>s.get(t.audio));if(!ab)continue;try{buffers[t.audio]=await decode(ab.slice(0))}catch(e){}}renderAll()})();
@@ -570,7 +584,7 @@ function openAudio(id){const t=trk(id);if(!t||!buffers[t.audio]){go('mix');retur
 function renderAudio(){const t=edT();if(!t||!buffers[t.audio]){go('studio');return}const r=reg(t);
   $('#aName').textContent=t.name;$('#aDur').textContent=r.D.toFixed(1)+'秒';$('#aA').textContent=r.a.toFixed(2);$('#aB').textContent=r.b.toFixed(2);
   $('#aRev').classList.toggle('on',!!t.rev);$('#aLoop').classList.toggle('on',!!t.loop);$('#aRate').value=r.rate;$('#aRateV').textContent=r.rate.toFixed(2)+'×';
-  $('#aPlay').innerHTML=ed.node?IC.stop:IC.play;drawWave()}
+  $('#aPlay').innerHTML=ed.node?IC.stop:IC.play;$('#aCredit').value=t.credit||'';drawWave()}
 function edPos(){const t=edT();if(!t||!ed.node)return ed.p;const r=reg(t),L=r.b-r.a;let p=Math.max(0,ed.p0+(ctx.currentTime-ed.t0)*r.rate);
   if(t.loop)p%=L;else if(p>=L){edKill();ed.p=0;$('#aPlay').innerHTML=IC.play;return 0}return p}
 function edKill(){if(ed.node){try{ed.node.stop()}catch(e){}ed.node=null}}
@@ -623,7 +637,7 @@ function ytRemember(){if(!yt.id)return;clearTimeout(ytSaveT);ytSaveT=setTimeout(
   const l=ytList().filter(x=>x.id!==yt.id);l.unshift({id:yt.id,a:yt.a,b:yt.b,t:title});try{localStorage.setItem('pocketstudio-yt',JSON.stringify(l.slice(0,8)))}catch(e){}ytRecent()},600)}
 function ytRecent(){const l=ytList();$('#ytRecent').innerHTML=l.length?'<p class="hint" style="margin:6px 2px 0">最近の動画（区間も復元）</p>'+l.map((x,i)=>`<button data-i="${i}">${esc(x.t||x.id)}<small>${tf(x.a)}–${tf(x.b)}</small></button>`).join(''):''}
 $('#ytRecent').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const x=ytList()[+b.dataset.i];if(x)ytOpen(x.id,x.a,x.b)};
-async function ytOpen(id,a,b){$('#ytMsg').textContent='読み込み中…';
+async function ytOpen(id,a,b){freeLookup(id);$('#ytMsg').textContent='読み込み中…';
   try{await loadYT()}catch(e){$('#ytMsg').textContent='この画面ではYouTubeを表示できません。GitHub Pagesなど、自分のサイトに置いたページで開いてください。';return}
   yt.id=id;yt.a=a||0;yt.b=b||0;$('#ytMsg').style.display='none';
   if(yt.p&&yt.p.loadVideoById)yt.p.loadVideoById({videoId:id,startSeconds:yt.a});
@@ -653,6 +667,47 @@ $('#ytLoop').onclick=()=>{yt.loop=!yt.loop;ytUI()};
 $('#ytLink').onclick=()=>{yt.link=!yt.link;ytUI();if(yt.link&&yt.p&&yt.p.getPlayerState&&yt.p.getPlayerState()===1)ytBeatRestart();if(!yt.link)stop()};
 $('#ytRate').onchange=e=>{if(yt.p&&yt.p.setPlaybackRate)yt.p.setPlaybackRate(+e.target.value)};
 ytRecent();
+
+/* ---------- フリートラック取り込み ---------- */
+const DIST=[
+  [/(^|\.)ncs\.io$|^ncs\.lnk\.to$/,'NoCopyrightSounds（NCS）'],[/(^|\.)dova-s\.jp$/,'DOVA-SYNDROME'],[/amachamusic\.chagasi\.com$/,'甘茶の音楽工房'],
+  [/maou(damashii)?\.jokersounds\.com$|^maou\.audio$/,'魔王魂'],[/musmus\.main\.jp$/,'MusMus'],[/(^|\.)otologic\.jp$/,'OtoLogic'],[/(^|\.)peritune\.com$/,'PeriTune'],
+  [/(^|\.)hurt-record\.com$/,'HURT RECORD'],[/(^|\.)bensound\.com$/,'Bensound'],[/incompetech\.(com|filmmusic\.io)$|^filmmusic\.io$/,'Kevin MacLeod（incompetech）'],
+  [/(^|\.)chosic\.com$/,'Chosic'],[/^pixabay\.com$/,'Pixabay Music'],[/(^|\.)freemusicarchive\.org$/,'Free Music Archive'],[/(^|\.)audiolibrary\.com\.co$/,'Audio Library'],
+  [/(^|\.)studio\.youtube\.com$/,'YouTubeオーディオライブラリ']];
+const MAYBE=[[/(^|\.)hypeddit\.com$/,'Hypeddit（ダウンロードゲート）'],[/(^|\.)soundcloud\.com$/,'SoundCloud'],[/(^|\.)bandcamp\.com$/,'Bandcamp'],[/^drive\.google\.com$/,'Googleドライブ'],
+  [/(^|\.)dropbox\.com$/,'Dropbox'],[/(^|\.)lnk\.to$|^linktr\.ee$|^bit\.ly$|^fanlink\.to$|^ffm\.to$/,'短縮リンク（開いて確認）']];
+const getKey=()=>{try{return localStorage.getItem('pocketstudio-ytkey')||''}catch(e){return ''}};
+let freeReq=0;
+function freeCard(html){$('#ytFree').innerHTML='<h4>フリー音源として入手</h4>'+html}
+function freeKeyUI(){freeCard('<p>YouTube APIキーを設定すると、開いた動画の概要欄から公式の配布リンクとクレジット表記を自動で探します。キーはこの端末にだけ保存されます。</p><button id="fKey">APIキーを設定</button>')}
+async function setKey(){const i=await dialog(`<h3>YouTube APIキー</h3><p>Google Cloudで発行した「YouTube Data API v3」のキーを貼り付けてください。この端末のブラウザにだけ保存されます。</p><input id="keyIn" class="nm" style="width:100%" autocomplete="off" value="${esc(getKey())}" aria-label="APIキー">`,[{t:'保存',c:'pri'},{t:'削除'},{t:'やめる'}]);
+  if(i===2)return;const v=i===0?$('#keyIn').value.trim():'';try{v?localStorage.setItem('pocketstudio-ytkey',v):localStorage.removeItem('pocketstudio-ytkey')}catch(e){}if(yt.id)freeLookup(yt.id);else if(!v)freeKeyUI();else freeCard('<p>キーを保存しました。動画を開くと自動で配布リンクを探します。</p>')}
+$('#ytFree').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='fKey')setKey();
+  if(b.id==='fCopy'){const v=$('#fCredit').value;try{navigator.clipboard.writeText(v).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした。長押しで選択してください'))}catch(_){toast('コピーできませんでした')}}
+  if(b.id==='fImport'){pendingCredit=$('#fCredit').value;$('#file').click()}};
+function creditDraft(sn){const lines=sn.description.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const hit=lines.filter(l=>/(music provided by|provided by|track:|song:|music:|bgm|artist|composer|credit|クレジット|楽曲|音楽|作曲|free download|license|ライセンス|creative commons|cc by)/i.test(l)).slice(0,8);
+  return hit.length?hit.join('\n'):`♪ ${sn.title}\n作者: ${sn.channelTitle}`}
+async function freeLookup(id){const key=getKey();if(!key){freeKeyUI();return}const my=++freeReq;freeCard('<p>概要欄を確認しています…</p>');
+  let sn;try{const r=await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(id)}&key=${encodeURIComponent(key)}`),j=await r.json();
+    if(j.error)throw new Error(j.error.message||'api');sn=j.items&&j.items[0]&&j.items[0].snippet;if(!sn)throw new Error('動画が見つかりません')}
+  catch(e){if(my!==freeReq)return;freeCard(`<div class="warnbox">概要欄を取得できませんでした（${esc(e.message||'通信エラー')}）。APIキーが正しいか、キーの制限にこのサイトが入っているか確認してください。</div><button id="fKey">APIキーを設定</button>`);return}
+  if(my!==freeReq)return;
+  const urls=[...new Set((sn.description.match(/https?:\/\/[^\s<>"'）)」]+/g)||[]).map(u=>u.replace(/[.,、。]+$/,'')))],ok=[],maybe=[];
+  for(const u of urls){let host;try{host=new URL(u).hostname.replace(/^www\./,'')}catch(e){continue}if(/youtube\.com$|youtu\.be$/.test(host)&&!/studio\.youtube/.test(host))continue;
+    const d=DIST.find(([re])=>re.test(host));if(d){ok.push({u,n:d[1]});continue}const m=MAYBE.find(([re])=>re.test(host));if(m)maybe.push({u,n:m[1]})}
+  const row=(x,c)=>`<div class="lk ${c}"><span><b>${esc(x.n)}</b><small>${esc(x.u)}</small></span><a href="${esc(x.u)}" target="_blank" rel="noopener">開く</a></div>`;
+  freeCard(`<p>${esc(sn.title)} ／ ${esc(sn.channelTitle)}</p>`+
+    (ok.length?ok.map(x=>row(x,'ok')).join(''):'<div class="warnbox">既知のフリー音源サイトへのリンクが見つかりません。転載動画の可能性があるので、作者本人の公式ページを探してから使ってください。</div>')+
+    (maybe.length?`<p style="margin-top:8px">その他のダウンロードらしきリンク（作者本人のものか確認してください）</p>`+maybe.slice(0,5).map(x=>row(x,'q')).join(''):'')+
+    `<p style="margin-top:12px">クレジット表記（概要欄から下書きしました。配布元の規約どおりか確認して直してください）</p><textarea id="fCredit" aria-label="クレジット表記">${esc(creditDraft(sn))}</textarea>
+    <p style="margin-top:10px">① 配布元を「開く」→ 規約を確認してダウンロード　② このアプリに戻って下のボタンで読み込み</p>
+    <div class="steps"><button id="fImport" class="aib">② ダウンロードした音源を読込</button><button id="fCopy">クレジットをコピー</button><button id="fKey">APIキー</button></div>`)}
+$('#aCredit').oninput=e=>{const t=edT();if(t){t.credit=e.target.value;save()}};
+$('#aCopy').onclick=()=>{try{navigator.clipboard.writeText($('#aCredit').value).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした'))}catch(_){toast('コピーできませんでした')}};
+if(getKey())freeCard('<p>動画を開くと、概要欄から公式の配布リンクを自動で探します。</p><button id="fKey">APIキー</button>');else freeKeyUI();
 
 /* ---------- AI 耳コピ (Spotify Basic Pitch) ---------- */
 let bpP=null;
