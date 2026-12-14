@@ -92,7 +92,14 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 #arr{position:relative;overflow:auto;background:#14111a;border-bottom:1px solid var(--ln)}
 .ruler{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:var(--hw) minmax(0,1fr);height:26px;background:var(--pn);border-bottom:1px solid var(--ln)}
 .ruler span{position:sticky;left:0;background:var(--pn);font-size:11px;color:var(--mu);display:flex;align-items:center;padding-left:10px;border-right:1px solid var(--ln)}
-#rulerC{width:100%;height:26px;display:block;cursor:pointer}
+#rulerW{position:relative;touch-action:none;cursor:pointer}
+#rulerC{width:100%;height:26px;display:block}
+#knob{position:absolute;top:0;left:0;width:44px;height:26px;margin-left:-22px;display:flex;justify-content:center;cursor:grab;touch-action:none;z-index:2}
+#knob i{display:block;width:14px;height:18px;margin-top:4px;background:#fff;clip-path:polygon(0 0,100% 0,100% 60%,50% 100%,0 60%);border-radius:3px;opacity:.85;transition:transform .12s,opacity .12s;transform-origin:50% 100%;box-shadow:0 0 6px #0008}
+#knob:focus-visible i{outline:2px solid var(--ac2)}
+#rulerW:hover #knob i,#knob.drag i{transform:scale(1.45);opacity:1;background:var(--ac)}
+#knob.drag{cursor:grabbing}
+@media (hover:none){#knob i{transform:scale(1.25);opacity:1}}
 #lanes{position:relative}
 .trk{display:grid;grid-template-columns:var(--hw) minmax(0,1fr);height:68px;border-bottom:1px solid #0008}
 .th{display:flex;flex-direction:column;justify-content:center;gap:4px;background:var(--pn);padding:6px 8px 6px 0;border-right:1px solid var(--ln);position:sticky;left:0;z-index:2;cursor:pointer}
@@ -120,7 +127,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 #panel{position:relative;overflow:hidden;padding-bottom:var(--sb)}
 </style>
 <section id="arr" aria-label="タイムライン">
-  <div class="ruler"><span>トラック</span><canvas id="rulerC"></canvas></div>
+  <div class="ruler"><span>トラック</span><div id="rulerW" aria-label="再生位置（ドラッグで移動）"><canvas id="rulerC"></canvas><div id="knob" role="slider" aria-label="再生位置" tabindex="0"><i></i></div></div></div>
   <div id="lanes"></div>
   <div class="addrow"><button id="addTrack">＋ トラック追加</button><div></div></div>
 </section>
@@ -578,6 +585,7 @@ function frame(){if(!playing)return;const p=posF(),N=total(),fr=(p%N)/N;
 /* 再生位置のバー（止めていても表示）・時間表示 */
 function drawHead(pa){const VS=viewBars()*16;pa=Math.max(0,pa);const lane=$('.lane'),ph=$('#ph');
   if(lane&&ph){const box=$('#lanes').getBoundingClientRect(),r=lane.getBoundingClientRect();ph.style.opacity=1;ph.style.transform=`translate(${r.left-box.left+(pa%VS)/VS*r.width}px,0)`}else if(ph)ph.style.opacity=0;
+  const kb=$('#knob'),rw=$('#rulerW');if(kb&&rw)kb.style.left=((pa%VS)/VS*rw.clientWidth)+'px';kb&&kb.setAttribute('aria-valuetext',`${Math.floor(pa/16)+1}小節目`);
   const N=total(),rp=$('#rph');if(rp){rp.style.opacity=1;rp.style.transform=`translateX(${(pa%N)*CW}px)`}
   const sec=pa*stepDur();$('#tclock').textContent=`${String(Math.floor(sec/60)).padStart(2,'0')}:${(sec%60).toFixed(1).padStart(4,'0')}`;
   $('#pos').textContent=`${Math.floor(pa/16)+1}.${Math.floor((pa%16)/4)+1}`}
@@ -670,7 +678,14 @@ $('#lanes').addEventListener('click',e=>{if(e.target.matches('input[type=range]'
   else{t[b.dataset.act]=!t[b.dataset.act];mixAll();save();b.classList.toggle('on',!!t[b.dataset.act])}});
 $('#lanes').addEventListener('input',e=>{const id=e.target.dataset.vol;if(!id)return;const t=trk(id);if(!t)return;t.vol=+e.target.value;mixAll();save()});
 new ResizeObserver(()=>{drawLanes();if(!playing)drawHead(headAbs)}).observe($('#arr'));
-$('#rulerC').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect(),VB=viewBars();seek(Math.round((e.clientX-r.left)/r.width*VB*4)*4)});
+/* 小節番号の帯・つまみ：ドラッグで再生位置を動かす（拍にスナップ、Shift中は16分単位） */
+{const rw=$('#rulerW'),kb=$('#knob');let drag=null;
+  const at=(e)=>{const r=rw.getBoundingClientRect(),VS=viewBars()*16,u=e.shiftKey?1:4;return Math.max(0,Math.min(VS-u,Math.round((e.clientX-r.left)/r.width*VS/u)*u))};
+  rw.addEventListener('pointerdown',e=>{e.preventDefault();try{rw.setPointerCapture(e.pointerId)}catch(_){}drag={was:playing};if(playing)stop();kb.classList.add('drag');headAbs=at(e);drawHead(headAbs)});
+  rw.addEventListener('pointermove',e=>{if(!drag)return;headAbs=at(e);drawHead(headAbs)});
+  const end=()=>{if(!drag)return;const was=drag.was;drag=null;kb.classList.remove('drag');if(was)play()};
+  rw.addEventListener('pointerup',end);rw.addEventListener('pointercancel',end);
+  kb.addEventListener('keydown',e=>{const k={ArrowLeft:-4,ArrowRight:4,Home:-1e9}[e.key];if(k==null)return;e.preventDefault();seek(Math.max(0,Math.min(viewBars()*16-4,headAbs+k)))})}
 
 /* ---------- drums ---------- */
 $('#dPre').innerHTML='<option value="">パターンを選ぶ</option>'+Object.entries(DPRE).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
