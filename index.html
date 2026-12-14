@@ -58,7 +58,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
     <button id="rec" aria-label="録音"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg></button>
     <button id="metro" aria-label="メトロノーム"><svg viewBox="0 0 24 24"><path d="M10 2h4l5 20H5zM12 6l-3 13h6zM13 12l6-6 1.4 1.4-6 6z"/></svg></button>
     <div class="bpm"><input id="bpm" type="number" min="50" max="200" inputmode="numeric" aria-label="テンポ"><small>BPM</small></div>
-    <select id="bars" aria-label="ループの長さ"><option value="1">1小節</option><option value="2">2小節</option><option value="4">4小節</option></select>
+    <select id="bars" aria-label="ループの長さ"><option value="1">1小節</option><option value="2">2小節</option><option value="4">4小節</option><option value="8">8小節</option></select>
     <span id="pos" class="num">1.1</span>
   </div>
 </header>
@@ -156,6 +156,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
   <div class="bar">
     <div class="seg" id="kLen"><span>長さ</span></div>
     <button id="kClear">クリア</button>
+    <button id="kHum" class="aib">鼻歌→AI</button>
   </div>
   <div id="roll"><div class="rin"><canvas id="rKeys"></canvas><div class="rg"><canvas id="rGrid"></canvas><div id="rph"></div></div></div></div>
   <div class="kbar"><button id="octD" aria-label="オクターブ下げる">−</button><span id="octV">C4</span><button id="octU" aria-label="オクターブ上げる">＋</button><small>録音中に弾くとロールに記録</small></div>
@@ -181,7 +182,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 <section id="v-audio" class="view">
   <div class="bar"><button id="aBack">← 戻る</button><b id="aName" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span id="aDur" class="num" style="color:var(--mu)"></span></div>
   <div id="aWaveWrap"><canvas id="aWave"></canvas></div>
-  <div class="bar" style="margin-top:8px"><button id="aAll">全体を表示</button><button id="aFit">選択区間に寄る</button></div>
+  <div class="bar" style="margin-top:8px"><button id="aAll">全体を表示</button><button id="aFit">選択区間に寄る</button><button id="aAI" class="aib">AIで耳コピ</button></div>
   <p class="hint" style="margin-top:0">波形をドラッグして区間を選択。端の線をつかむと片側だけ動かせます。タップでその位置から再生。</p>
   <div class="aRow">
     <button id="aPlay" class="round" aria-label="区間を試聴"></button>
@@ -229,7 +230,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
     <select id="ytRate" aria-label="再生速度"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
     <button id="ytLink" class="tg">ビートを重ねる</button>
   </div>
-  <p class="hint">「ビートを重ねる」をオンにすると、動画の再生・停止とループの頭に合わせて、自分のトラックも最初から鳴ります。動画の音を逆再生したり、書き出したりはできません（YouTubeの埋め込みプレーヤーの仕様です）。</p>
+  <p class="hint">「ビートを重ねる」をオンにすると、動画の再生・停止とループの頭に合わせて、自分のトラックも最初から鳴ります。動画の音を逆再生したり、書き出したり、AIに渡したりはできません（YouTubeの埋め込みプレーヤーの仕様と規約のため）。メロディを取りたいときは、イヤホンで区間ループを聴きながら「キー」画面の「鼻歌→AI」で歌うと、AIが音符にしてくれます。</p>
   <div id="ytRecent"></div>
 </section>
 
@@ -276,6 +277,8 @@ input[type=range]{width:100%;accent-color:var(--tc,var(--ac));height:28px}
 .dbox audio{width:100%;margin:6px 0 12px}
 #dlgBtns{display:flex;gap:8px;flex-wrap:wrap}
 #dlgBtns button{flex:1 1 80px}
+.aib{background:linear-gradient(135deg,#ff4f5e,#d47bff);color:#fff;font-weight:700}
+.prog{height:10px;background:var(--pn2);border-radius:6px;overflow:hidden;margin:4px 0 6px}.prog i{display:block;height:100%;background:var(--ac2);transition:width .2s}
 #dlgBtns .pri{background:var(--ac);color:#fff;font-weight:700}
 #toast{position:fixed;left:50%;bottom:calc(80px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:14px;max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:11;text-align:center}
 #toast.on{opacity:1}
@@ -650,6 +653,56 @@ $('#ytLoop').onclick=()=>{yt.loop=!yt.loop;ytUI()};
 $('#ytLink').onclick=()=>{yt.link=!yt.link;ytUI();if(yt.link&&yt.p&&yt.p.getPlayerState&&yt.p.getPlayerState()===1)ytBeatRestart();if(!yt.link)stop()};
 $('#ytRate').onchange=e=>{if(yt.p&&yt.p.setPlaybackRate)yt.p.setPlaybackRate(+e.target.value)};
 ytRecent();
+
+/* ---------- AI 耳コピ (Spotify Basic Pitch) ---------- */
+let bpP=null;
+function loadBP(){if(bpP)return bpP;bpP=new Promise((res,rej)=>{if(window.BP)return res();const s=document.createElement('script');s.src='basic-pitch.js';s.onload=()=>res();s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})
+  .then(()=>new BP.BasicPitch('model/model.json'));bpP.catch(()=>{bpP=null});return bpP}
+function busy(msg,p){$('#dlgBody').innerHTML=`<h3>AIで耳コピ中</h3><p>${msg}</p>`+(p==null?'':`<div class="prog"><i style="width:${Math.round(p*100)}%"></i></div>`);$('#dlgBtns').innerHTML='';$('#dlg').hidden=false}
+async function toMono22k(buf,start,dur){const oc=new OfflineAudioContext(1,Math.max(1,Math.ceil(dur*22050)),22050),s=oc.createBufferSource();s.buffer=buf;s.connect(oc.destination);s.start(0,start,dur);return (await oc.startRendering()).getChannelData(0)}
+async function regionAsPlayed(t){const r=reg(t),len=Math.min((r.b-r.a)/r.rate,60),oc=new OfflineAudioContext(1,Math.ceil(len*22050)+1,22050),s=clipSrc(oc,{...t,loop:false},0);s.connect(oc.destination);s.node.start(0,s.off);s.node.stop(len);return (await oc.startRendering()).getChannelData(0)}
+async function runModel(data){busy('AIモデルを読み込んでいます（初回だけ約3MB）',0);let bp;
+  try{bp=await loadBP()}catch(e){$('#dlg').hidden=true;await dialog('<h3>AIを読み込めません</h3><p>この画面ではAI採譜のファイルを読み込めませんでした。GitHub Pagesで公開した版（mori790.github.io/pocket-studio）で使ってください。</p>',[{t:'閉じる'}]);return null}
+  const F=[],O=[],C=[];
+  try{await bp.evaluateModel(data,(f,o,c)=>{F.push(...f);O.push(...o);C.push(...c)},p=>busy('音を聴き取っています',p))}catch(e){$('#dlg').hidden=true;toast('AIの処理に失敗しました');return null}
+  return{F,O,C}}
+const SENS={low:[.6,.4],mid:[.5,.3],high:[.35,.22]};
+const MODES={melody:{name:'メロディ',preset:'lead',min:48},chords:{name:'コード・伴奏',preset:'epiano'},bass:{name:'ベース',preset:'bass',max:55}};
+function postNotes(raw,mode,sens){const M=MODES[mode],[on,fr]=SENS[sens],hz=m=>440*Math.pow(2,(m-69)/12);
+  let ev=BP.noteFramesToTime(BP.addPitchBendsToNoteEvents(raw.C,BP.outputToNotesPoly(raw.F,raw.O,on,fr,mode==='chords'?6:9,true,M.max?hz(M.max+.5):null,M.min?hz(M.min-.5):null,true)))
+    .map(n=>({t:n.startTimeSeconds,d:n.durationSeconds,m:n.pitchMidi,a:n.amplitude})).filter(n=>(!M.min||n.m>=M.min)&&(!M.max||n.m<=M.max)).sort((x,y)=>x.t-y.t);
+  if(mode!=='chords'){const out=[];for(const n of ev){const p=out[out.length-1];if(p&&n.t<p.t+p.d-.04){if(n.a>p.a*1.15){p.d=Math.max(.02,n.t-p.t);out.push(n)}}else out.push(n)}ev=out}
+  const sd=stepDur(),seen=new Set(),notes=[];
+  for(const n of ev){const s=Math.round(n.t/sd),l=Math.max(1,Math.round(n.d/sd)),k=s+':'+n.m;if(s<0||seen.has(k))continue;seen.add(k);notes.push({s,n:Math.max(LO,Math.min(HI,n.m)),l})}
+  return notes}
+function fitBars(notes){const last=notes.reduce((a,n)=>Math.max(a,n.s+1),0),need=Math.ceil(last/16);let nb=[1,2,4,8].find(b=>b>=need)||8;
+  if(nb>S.bars){S.bars=nb;S.tracks.forEach(t=>{if(t.type==='drums')DK.forEach(k=>{const o=t.steps[k];t.steps[k]=Array.from({length:total()},(_,i)=>o[i]!==undefined?o[i]:o[i%o.length])})})}
+  return notes.filter(n=>n.s<total())}
+async function aiFlow(data,mode,label){
+  const raw=await runModel(data);if(!raw)return;let sens='mid',t=null;
+  for(;;){const notes=fitBars(postNotes(raw,mode,sens));
+    if(!t)t=newTrack('synth',MODES[mode].preset);t.name=label;t.notes=notes;save();
+    const i=await dialog(`<h3>${notes.length}個の音を検出しました</h3><p>「${esc(label)}」トラックに入れました。多すぎ・少なすぎるときは感度を変えて作り直せます（AIは1回で済むのですぐ終わります）。</p>`,[{t:'これでOK',c:'pri'},{t:'少なめ'},{t:'多め'}]);
+    if(i===0)break;sens=i===1?(sens==='high'?'mid':'low'):(sens==='low'?'mid':'high')}
+  S.selK=t.id;save();go('keys')}
+$('#aAI').onclick=async()=>{const t=edT();if(!t)return;edStop();
+  const i=await dialog('<h3>AIで耳コピ</h3><p>選択区間を（逆再生・速度もそのまま）聴き取って、新しいトラックに音符として書き込みます。何を取り出しますか？</p>',[{t:'メロディ',c:'pri'},{t:'コード・伴奏'},{t:'ベース'},{t:'やめる'}]);if(i===3)return;
+  const mode=['melody','chords','bass'][i];busy('区間を準備しています',null);const data=await regionAsPlayed(t);aiFlow(data,mode,`AI耳コピ（${MODES[mode].name}）`)};
+$('#kHum').onclick=async()=>{ensureCtx();
+  const i=await dialog(`<h3>鼻歌→AI</h3><p>カウントの後、${S.bars}小節ぶん（${(total()*stepDur()).toFixed(1)}秒）録音します。ビートを聴きながら、ハミングや「ラララ」で歌ってください。イヤホン推奨です。</p>`,[{t:'録音スタート',c:'pri'},{t:'やめる'}]);if(i!==0)return;
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){await dialog('<h3>マイクが使えません</h3><p>この画面ではマイクが許可されていません。GitHub Pagesで公開した版で開くと使えます。</p>',[{t:'閉じる'}]);return}
+  if(!window.MediaRecorder){toast('この端末は録音に対応していません');st.getTracks().forEach(t=>t.stop());return}
+  stop();const was=S.metro;S.metro=true;const sd=stepDur(),cnt=16*sd,dur=total()*sd;
+  const mr=new MediaRecorder(st),ch=[];mr.ondataavailable=e=>ch.push(e.data);
+  /* 1小節カウントイン：カウント中のクリックを鳴らしてから録音 */
+  for(let b=0;b<4;b++)click(G,ctx.currentTime+.05+b*4*sd,b===0);
+  busy('カウント中… 1小節後に録音が始まります',null);
+  await new Promise(r=>setTimeout(r,(cnt+.05)*1000));
+  mr.start();const t0=performance.now();play();busy('録音中… 歌ってください',null);
+  const tick=setInterval(()=>busy('録音中… 歌ってください',Math.min(1,(performance.now()-t0)/1000/dur)),200);
+  await new Promise(r=>setTimeout(r,(dur+.15)*1000));clearInterval(tick);
+  await new Promise(r=>{mr.onstop=r;mr.stop()});stop();S.metro=was;st.getTracks().forEach(t=>t.stop());
+  try{const buf=await decode(await new Blob(ch).arrayBuffer());const data=await toMono22k(buf,0,Math.min(buf.duration,dur));aiFlow(data,'melody','鼻歌メロ')}catch(e){$('#dlg').hidden=true;toast('録音を読み込めませんでした')}};
 
 /* ---------- export ---------- */
 let DL=null;try{if(window.claude&&claude.use)claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}

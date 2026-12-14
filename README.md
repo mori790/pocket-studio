@@ -7,3 +7,8 @@
 - YouTube埋め込みプレーヤー（区間ループ・巻き戻し・速度・ビート同期）
 
 公開URL: https://mori790.github.io/pocket-studio/
+
+## AI耳コピ
+- 波形エディタの「AIで耳コピ」：選んだ区間からメロディ／コード／ベースを音符に変換
+- キー画面の「鼻歌→AI」：歌ったメロディを音符に変換
+- 採譜モデル：Spotify Basic Pitch（Apache-2.0）を `basic-pitch.js` と `model/` に同梱
