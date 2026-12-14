@@ -58,7 +58,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 <header id="top">
   <div class="r1">
     <span class="logo"><svg viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 4 4v5a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4zm-7 9h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11z"/></svg></span>
-    <input id="pname" aria-label="曲名" value="はじめてのヴァース">
+    <input id="pname" aria-label="曲名" value="新しい曲">
     <button id="exportBtn">書き出し</button>
   </div>
   <div class="tr">
@@ -113,7 +113,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 <section id="v-lyric" class="view">
   <div class="secs" id="secs"></div>
   <div class="sbar"><input class="nm" id="secName" aria-label="セクション名"><select id="secBars" aria-label="小節数"><option value="4">4小節</option><option value="8">8小節</option><option value="12">12小節</option><option value="16">16小節</option></select><button id="secDel" class="del" aria-label="セクションを削除">✕</button></div>
-  <p class="lhint"><span id="lyrNote">サンプルの歌詞です。自由に書き換えてください</span><span id="lyrStat" class="num"></span></p>
+  <p class="lhint"><span id="lyrNote"></span><span id="lyrStat" class="num"></span></p>
   <div id="lines"></div>
   <div class="rk">
     <button id="lyrRec" class="aib">このセクションを録音</button>
@@ -151,7 +151,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 .foot button{background:none;border:1px solid var(--ln);color:var(--mu)}
 </style>
 <section id="v-studio" class="view">
-  <p class="hint">サンプルのビート（Cマイナー）入り。トラック名をタップすると編集画面へ。</p>
+  <p class="hint">トラック名をタップすると編集画面へ。</p>
   <div id="lanes"></div>
   <div class="adds">
     <button data-add="drums"><b>＋</b>ドラム</button>
@@ -261,7 +261,19 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 </section>
 
 <style>
-.ytin{display:flex;gap:8px;margin-bottom:10px}
+.ytin{display:flex;gap:8px;margin-bottom:8px}
+.qchips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:10px;flex:none}
+.qchips button{flex:none;min-height:34px;border-radius:17px;padding:0 12px;font-size:13px;background:var(--pn)}
+#ytResults{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;max-height:52vh;overflow-y:auto;flex:none}
+#ytResults:empty{display:none}
+.yr{display:grid;grid-template-columns:128px minmax(0,1fr) 40px;gap:10px;align-items:center;background:var(--pn);border-radius:14px;padding:6px;text-align:left;min-height:84px}
+.yr img{width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:9px;background:#000;display:block}
+.yr span{display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.yr b{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700}
+.yr small{color:var(--mu);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yr .ck{width:30px;height:30px;border-radius:50%;border:2px solid var(--ln);display:grid;place-items:center;font-style:normal;font-size:16px;color:transparent;justify-self:center}
+.yr.on{box-shadow:0 0 0 2px var(--ac) inset}.yr.on .ck{background:var(--ac);border-color:var(--ac);color:#fff}
+.yrmore{display:flex;justify-content:space-between;align-items:center;color:var(--mu);font-size:12px;margin:0 2px 4px}
 .ytin input{flex:1;background:var(--pn2);border:1px solid var(--ln);border-radius:12px;min-height:44px;padding:0 12px;font-size:16px}
 .ytin button{background:var(--ac);color:#fff;font-weight:700}
 #ytBox{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;flex:none}
@@ -290,7 +302,9 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 #ytRecent small{color:var(--mu);font-family:Outfit;margin-left:6px}
 </style>
 <section id="v-yt" class="view">
-  <form class="ytin" id="ytForm"><input id="ytUrl" placeholder="YouTubeのURLを貼り付け" aria-label="YouTubeのURL" inputmode="url"><button>開く</button></form>
+  <form class="ytin" id="ytForm"><input id="ytUrl" type="search" placeholder="YouTubeを検索（URLを貼ってもOK）" aria-label="YouTubeを検索" enterkeyhint="search" autocomplete="off"><button>検索</button></form>
+  <div class="qchips" id="ytChips"><button>フリートラック</button><button>Free Type Beat</button><button>フリーBGM ヒップホップ</button><button>NoCopyrightSounds</button><button>DOVA-SYNDROME</button></div>
+  <div id="ytResults"></div>
   <div id="ytBox"><div id="ytFrame"></div><div id="ytMsg">URLを貼って「開く」を押すと、ここに動画が表示されます</div></div>
   <div class="ytbar"><b id="ytReg"></b><i id="ytMA"></i><i id="ytMB"></i><input type="range" id="ytSeek" min="0" max="1000" value="0" aria-label="再生位置"></div>
   <div class="ytt"><span id="ytCur" class="num"><b>0:00.0</b></span><span id="ytDur" class="num">0:00</span></div>
@@ -397,17 +411,24 @@ const nn=m=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][m%12]+(Math.f
 function pat(name,bars){const p=DPRE[name]||{},o={};DK.forEach(k=>{const s=(p[k]||'').padEnd(16,'.');o[k]=Array.from({length:16*bars},(_,i)=>s[i%16]==='x'?1:0)});return o}
 function defaults(){
   const bars=2;
-  return {v:1,name:'はじめてのヴァース',bpm:88,bars,metro:false,master:.85,echo:.12,selD:'t1',selK:'t3',tracks:[
-    {id:'t1',name:'ドラム',type:'drums',color:COLORS[0],vol:.9,pan:0,rev:.1,mute:false,solo:false,steps:pat('boombap',bars)},
-    {id:'t2',name:'ベース',type:'synth',preset:'bass',oct:2,color:COLORS[1],vol:.8,pan:0,rev:.04,mute:false,solo:false,notes:[
-      {s:0,n:36,l:3},{s:6,n:36,l:2},{s:10,n:39,l:2},{s:14,n:41,l:2},{s:16,n:32,l:3},{s:22,n:32,l:2},{s:26,n:34,l:2},{s:30,n:31,l:2}]},
-    {id:'t3',name:'キーズ',type:'synth',preset:'epiano',oct:4,color:COLORS[2],vol:.65,pan:.15,rev:.35,mute:false,solo:false,notes:[
-      {s:0,n:60,l:12},{s:0,n:63,l:12},{s:0,n:67,l:12},{s:16,n:60,l:8},{s:16,n:63,l:8},{s:16,n:68,l:8},{s:24,n:58,l:8},{s:24,n:62,l:8},{s:24,n:65,l:8}]}
+  return {v:2,noSample:true,name:'新しい曲',bpm:90,bars,metro:false,master:.85,echo:.12,selD:'t1',selK:'t3',tracks:[
+    {id:'t1',name:'ドラム',type:'drums',color:COLORS[0],vol:.9,pan:0,rev:.1,mute:false,solo:false,steps:pat('empty',bars)},
+    {id:'t2',name:'ベース',type:'synth',preset:'bass',oct:2,color:COLORS[1],vol:.8,pan:0,rev:.04,mute:false,solo:false,notes:[]},
+    {id:'t3',name:'キーズ',type:'synth',preset:'epiano',oct:4,color:COLORS[2],vol:.65,pan:.15,rev:.35,mute:false,solo:false,notes:[]}
   ]};
 }
+/* 以前の版で入っていたサンプル（ビート・ベース・コード）を、手を加えていなければ消す */
+const OLD_BASS='[{"s":0,"n":36,"l":3},{"s":6,"n":36,"l":2},{"s":10,"n":39,"l":2},{"s":14,"n":41,"l":2},{"s":16,"n":32,"l":3},{"s":22,"n":32,"l":2},{"s":26,"n":34,"l":2},{"s":30,"n":31,"l":2}]';
+const OLD_KEYS='[{"s":0,"n":60,"l":12},{"s":0,"n":63,"l":12},{"s":0,"n":67,"l":12},{"s":16,"n":60,"l":8},{"s":16,"n":63,"l":8},{"s":16,"n":68,"l":8},{"s":24,"n":58,"l":8},{"s":24,"n":62,"l":8},{"s":24,"n":65,"l":8}]';
+function stripSamples(s){if(!s||s.noSample)return s;
+  for(const t of s.tracks||[]){if(t.type==='synth'&&(JSON.stringify(t.notes)===OLD_BASS||JSON.stringify(t.notes)===OLD_KEYS))t.notes=[];
+    if(t.type==='drums'&&t.id==='t1'&&JSON.stringify(t.steps)===JSON.stringify(pat('boombap',s.bars||2)))t.steps=pat('empty',s.bars||2)}
+  if(s.name==='はじめてのヴァース'||s.name==='はじめての曲')s.name='新しい曲';
+  if(s.lyr&&s.lyr.sample){s.lyr.secs.forEach(x=>x.lines=[]);s.lyr.sample=false}
+  s.noSample=true;return s}
 let S;
 try{S=JSON.parse(localStorage.getItem('raplab-v1'))}catch(e){S=null}
-if(!S||!Array.isArray(S.tracks))S=defaults();
+if(!S||!Array.isArray(S.tracks))S=defaults();else if(!S.noSample){S=stripSamples(S);try{localStorage.setItem('raplab-v1',JSON.stringify(S))}catch(e){}}
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('raplab-v1',JSON.stringify(S))}catch(e){}},300)};
 const trk=id=>S.tracks.find(t=>t.id===id);
 const total=()=>16*S.bars, stepDur=()=>60/S.bpm/4;
@@ -720,7 +741,23 @@ function ytUI(){const d=ytLen()||Math.max(yt.b,1);$('#ytA').textContent=tf(yt.a)
   const pa=yt.a/d*100,pb=(yt.b||d)/d*100;$('#ytMA').style.left=`calc(${pa}% - 1px)`;$('#ytMB').style.left=`calc(${pb}% - 1px)`;$('#ytReg').style.left=pa+'%';$('#ytReg').style.width=Math.max(0,pb-pa)+'%';
   $('#ytLoop').classList.toggle('on',yt.loop);$('#ytLink').classList.toggle('on',yt.link)}
 $('#ytPlay').innerHTML=IC.play;
-$('#ytForm').onsubmit=e=>{e.preventDefault();const id=ytId($('#ytUrl').value);if(!id){toast('YouTubeのURLを確認してください');return}$('#ytUrl').blur();ytOpen(id,0,0)};
+/* 検索：URL/IDならそのまま開く、それ以外はYouTube検索 */
+const unent=s=>{const d=document.createElement('textarea');d.innerHTML=String(s||'');return d.value};
+async function searchViaProxy(q){const r=await fetch(`/api/ytsearch?q=${encodeURIComponent(q)}`,{headers:{accept:'application/json'}});const ct=r.headers.get('content-type')||'';
+  if(!ct.includes('json'))throw Object.assign(new Error('no proxy'),{noProxy:true});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'通信エラー');return j.items}
+async function searchViaKey(q,key){const ps=new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',maxResults:'12',q,regionCode:'JP',relevanceLanguage:'ja',safeSearch:'moderate',key});
+  const j=await (await fetch('https://www.googleapis.com/youtube/v3/search?'+ps)).json();if(j.error)throw new Error(j.error.message||'api');
+  return (j.items||[]).filter(i=>i.id&&i.id.videoId).map(i=>({id:i.id.videoId,title:i.snippet.title,channel:i.snippet.channelTitle,thumb:((i.snippet.thumbnails||{}).medium||{}).url||''}))}
+let ySeq=0;
+async function ytSearch(q){q=q.trim();if(!q)return;const my=++ySeq;$('#ytResults').innerHTML='<p class="hint">検索中…</p>';let items;
+  try{try{items=await searchViaProxy(q)}catch(e){if(!e.noProxy)throw e;const key=getKey();if(!key){$('#ytResults').innerHTML='<p class="hint">この画面では検索が使えません。raplab.app で開くか、URLを貼ってください。</p>';return}items=await searchViaKey(q,key)}}
+  catch(e){if(my===ySeq)$('#ytResults').innerHTML=`<p class="hint">${esc(e.message||'検索できませんでした')}</p>`;return}
+  if(my!==ySeq)return;if(!items.length){$('#ytResults').innerHTML='<p class="hint">見つかりませんでした。</p>';return}
+  $('#ytResults').innerHTML=`<p class="yrmore"><span>「${esc(q)}」の検索結果　選ぶと動画と配布リンクが出ます</span></p>`+items.map(x=>{const th=/^https:\/\/i\d?\.ytimg\.com\//.test(x.thumb)?x.thumb:'';
+    return `<button class="yr${x.id===yt.id?' on':''}" data-id="${esc(x.id)}"><img src="${esc(th)}" alt="" loading="lazy"><span><b>${esc(unent(x.title))}</b><small>${esc(unent(x.channel))}</small></span><i class="ck" aria-hidden="true">✓</i></button>`}).join('')}
+$('#ytResults').onclick=e=>{const b=e.target.closest('.yr');if(!b)return;$$('#ytResults .yr').forEach(x=>x.classList.toggle('on',x===b));ytOpen(b.dataset.id,0,0);setTimeout(()=>$('#ytBox').scrollIntoView({behavior:'smooth',block:'start'}),150)};
+$('#ytChips').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#ytUrl').value=b.textContent;ytSearch(b.textContent)};
+$('#ytForm').onsubmit=e=>{e.preventDefault();const v=$('#ytUrl').value;$('#ytUrl').blur();const id=/^https?:|youtu/.test(v.trim())?ytId(v):null;if(id){ytOpen(id,0,0);return}ytSearch(v)};
 $('#ytPlay').onclick=()=>{if(!yt.p||!yt.p.getPlayerState)return;yt.p.getPlayerState()===1?yt.p.pauseVideo():yt.p.playVideo()};
 $$('[data-sk]').forEach(b=>b.onclick=()=>{if(!yt.p)return;yt.p.seekTo(Math.max(0,ytCur()+ +b.dataset.sk),true)});
 $('#ytSeek').oninput=()=>{yt.drag=true};
@@ -893,8 +930,8 @@ function lineInfo(text){const t=text.trim();if(!t)return{empty:true};const tk=to
   const r=tk.map(x=>x.r).join(''),v=vowels(r),mora=v.length;
   let last='';for(let i=tk.length-1;i>=0;i--){if(/名詞|動詞|形容詞|副詞/.test(tk[i].pos)&&tk[i].r){last=tk[i].s;if(i>0&&tk[i-1].pos==='名詞'&&/名詞/.test(tk[i].pos)&&tk[i-1].r)last=tk[i-1].s+last;break}}
   return{mora,tail:v.replace(/x/g,'').slice(-5),last}}
-function defLyr(){return{cur:0,sample:true,secs:[
-  {id:'s1',name:'Hook',bars:4,lines:['ペンを握って書き出すリリック','ビートに乗せたら始まるミュージック','部屋の隅から目指すステージ','誰にも渡さないこのイメージ']},
+function defLyr(){return{cur:0,sample:false,secs:[
+  {id:'s1',name:'Hook',bars:8,lines:[]},
   {id:'s2',name:'Verse 1',bars:16,lines:[]}]}}
 if(!S.lyr||!Array.isArray(S.lyr.secs)||!S.lyr.secs.length)S.lyr=defLyr();
 const curSec=()=>S.lyr.secs[Math.min(S.lyr.cur,S.lyr.secs.length-1)];
