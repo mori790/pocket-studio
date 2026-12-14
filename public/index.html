@@ -745,7 +745,7 @@ $('#ytPlay').innerHTML=IC.play;
 const unent=s=>{const d=document.createElement('textarea');d.innerHTML=String(s||'');return d.value};
 async function searchViaProxy(q){const r=await fetch(`/api/ytsearch?q=${encodeURIComponent(q)}`,{headers:{accept:'application/json'}});const ct=r.headers.get('content-type')||'';
   if(!ct.includes('json'))throw Object.assign(new Error('no proxy'),{noProxy:true});const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'通信エラー');return j.items}
-async function searchViaKey(q,key){const ps=new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',maxResults:'12',q,regionCode:'JP',relevanceLanguage:'ja',safeSearch:'moderate',key});
+async function searchViaKey(q,key){const ps=new URLSearchParams({part:'snippet',type:'video',videoEmbeddable:'true',maxResults:'30',q,regionCode:'JP',relevanceLanguage:'ja',safeSearch:'moderate',key});
   const j=await (await fetch('https://www.googleapis.com/youtube/v3/search?'+ps)).json();if(j.error)throw new Error(j.error.message||'api');
   return (j.items||[]).filter(i=>i.id&&i.id.videoId).map(i=>({id:i.id.videoId,title:i.snippet.title,channel:i.snippet.channelTitle,thumb:((i.snippet.thumbnails||{}).medium||{}).url||''}))}
 let ySeq=0;

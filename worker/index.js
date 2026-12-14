@@ -71,7 +71,7 @@ const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'
 const unent = s => String(s || '').replace(/&(amp|lt|gt|quot|#0?39);/g, m => ENT[m] || m);
 
 /**
- * /api/ytsearch?q=… … YouTube検索の中継（埋め込み可能な動画のみ、最大12件）
+ * /api/ytsearch?q=… … YouTube検索の中継（埋め込み可能な動画のみ、最大30件）
  * 検索はYouTube APIの無料枠を1回100単位使うので、同じ検索語は6時間キャッシュする
  */
 async function ytsearch(request, env, ctx, url) {
@@ -82,12 +82,12 @@ async function ytsearch(request, env, ctx, url) {
   if (!env.YT_API_KEY) return json({ error: 'サーバーにAPIキーが設定されていません' }, 500);
 
   const cache = caches.default;
-  const cacheKey = new Request(`https://${url.host}/__cache/ytsearch/${encodeURIComponent(q.toLowerCase())}`);
+  const cacheKey = new Request(`https://${url.host}/__cache/ytsearch30/${encodeURIComponent(q.toLowerCase())}`);
   const hit = await cache.match(cacheKey);
   if (hit) return hit;
 
   const params = new URLSearchParams({
-    part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '12',
+    part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '30',
     q, regionCode: 'JP', relevanceLanguage: 'ja', safeSearch: 'moderate', key: env.YT_API_KEY,
   });
   let data;
