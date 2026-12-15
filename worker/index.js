@@ -165,7 +165,7 @@ async function stats(request, env, url) {
       };
       [rows, refs, total] = await Promise.all([run(q1), run(q2), run(q3)]);
     } else {
-      return json({ error: '集計の設定がありません' }, 500);
+      return json({ error: '集計用のAPIトークンがありません。Cloudflareのシークレットに CF_API_TOKEN を追加してください' }, 500);
     }
     return json({ since, days, rows, refs, uniques: (total[0] || {}).u || 0 }, 200, { 'cache-control': 'no-store' });
   } catch (e) {
