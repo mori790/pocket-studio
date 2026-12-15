@@ -146,18 +146,20 @@ async function stats(request, env, url) {
   const days = Math.min(90, Math.max(1, parseInt(url.searchParams.get('days') || '30', 10)));
   const since = jstDay(new Date(Date.now() - (days - 1) * 86400e3));
   const T = 'events.analyticsEngine.raplab_events';
-  const q1 = `SELECT blob5 AS d, blob1 AS e, COUNT(*) AS n, COUNT(DISTINCT blob2) AS u FROM ${T} WHERE blob5 >= $since GROUP BY blob5, blob1 ORDER BY blob5`;
-  const q2 = `SELECT blob3 AS r, COUNT(*) AS n FROM ${T} WHERE blob1 = 'open' AND blob5 >= $since GROUP BY blob3 ORDER BY n DESC LIMIT 15`;
-  const q3 = `SELECT COUNT(DISTINCT blob2) AS u FROM ${T} WHERE blob1 = 'open' AND blob5 >= $since`;
+  const start = new Date(since + 'T00:00:00+09:00').toISOString(), end = new Date(Date.now() + 3600e3).toISOString();
+  const TR = 'timestamp >= $start AND timestamp < $end AND ';
+  const q1 = `SELECT blob5 AS d, blob1 AS e, COUNT(*) AS n, COUNT(DISTINCT blob2) AS u FROM ${T} WHERE ${TR}blob5 >= $since GROUP BY blob5, blob1 ORDER BY blob5`;
+  const q2 = `SELECT blob3 AS r, COUNT(*) AS n FROM ${T} WHERE ${TR}blob1 = 'open' AND blob5 >= $since GROUP BY blob3 ORDER BY n DESC LIMIT 15`;
+  const q3 = `SELECT COUNT(DISTINCT blob2) AS u FROM ${T} WHERE ${TR}blob1 = 'open' AND blob5 >= $since`;
   try {
     let rows, refs, total;
     if (env.ANALYTICS_SQL) {
-      const run = q => env.ANALYTICS_SQL.query({ query: q, params: { since } }).then(r => r.data);
+      const run = q => env.ANALYTICS_SQL.query({ query: q, params: { since, start, end } }).then(r => r.data);
       [rows, refs, total] = await Promise.all([run(q1), run(q2), run(q3)]);
     } else if (env.CF_API_TOKEN && env.CF_ACCOUNT_ID) {
       // 予備：Workers Analytics Engine SQL API（APIトークン方式）
       const run = async q => {
-        const sql = q.replace(T, 'raplab_events').replace(/\$since/g, `'${since}'`).replace(/COUNT\(\*\)/g, 'SUM(_sample_interval)');
+        const sql = q.replace(T, 'raplab_events').replace(TR, '').replace(/\$since/g, `'${since}'`).replace(/COUNT\(\*\)/g, 'SUM(_sample_interval)');
         const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql`, {
           method: 'POST', headers: { Authorization: `Bearer ${env.CF_API_TOKEN}` }, body: sql + ' FORMAT JSON',
         });
