@@ -148,28 +148,34 @@ async function stats(request, env, url) {
   const T = 'events.analyticsEngine.raplab_events';
   const start = new Date(since + 'T00:00:00+09:00').toISOString(), end = new Date(Date.now() + 3600e3).toISOString();
   const TR = 'timestamp >= $start AND timestamp < $end AND ';
-  const q1 = `SELECT blob5 AS d, blob1 AS e, COUNT(*) AS n, COUNT(DISTINCT blob2) AS u FROM ${T} WHERE ${TR}blob5 >= $since GROUP BY blob5, blob1 ORDER BY blob5`;
-  const q2 = `SELECT blob3 AS r, COUNT(*) AS n FROM ${T} WHERE ${TR}blob1 = 'open' AND blob5 >= $since GROUP BY blob3 ORDER BY n DESC LIMIT 15`;
-  const q3 = `SELECT COUNT(DISTINCT blob2) AS u FROM ${T} WHERE ${TR}blob1 = 'open' AND blob5 >= $since`;
+  // 書き方の違いで通らないことがあるので、通るまで順に試す。結果は列の順番で読む
+  const W1 = `WHERE ${TR}blob5 >= $since`, W2 = `WHERE ${TR}blob1 = 'open' AND blob5 >= $since`;
+  const Q1 = [`SELECT blob5, blob1, COUNT(*) AS n, COUNT(DISTINCT blob2) AS u FROM ${T} ${W1} GROUP BY blob5, blob1`,
+              `SELECT blob5, blob1, COUNT(*), COUNT(DISTINCT blob2) FROM ${T} ${W1} GROUP BY blob5, blob1`];
+  const Q2 = [`SELECT blob3, COUNT(*) AS n FROM ${T} ${W2} GROUP BY blob3`, `SELECT blob3, COUNT(*) FROM ${T} ${W2} GROUP BY blob3`];
+  const Q3 = [`SELECT COUNT(DISTINCT blob2) AS u FROM ${T} ${W2}`, `SELECT COUNT(DISTINCT blob2) FROM ${T} ${W2}`];
   try {
-    let rows, refs, total;
+    let run;
     if (env.ANALYTICS_SQL) {
-      const run = q => env.ANALYTICS_SQL.query({ query: q, params: { since, start, end } }).then(r => r.data);
-      [rows, refs, total] = await Promise.all([run(q1), run(q2), run(q3)]);
+      run = q => env.ANALYTICS_SQL.query({ query: q, params: { since, start, end } }).then(r => r.data || []);
     } else if (env.CF_API_TOKEN && env.CF_ACCOUNT_ID) {
       // 予備：Workers Analytics Engine SQL API（APIトークン方式）
-      const run = async q => {
+      run = async q => {
         const sql = q.replace(T, 'raplab_events').replace(TR, '').replace(/\$since/g, `'${since}'`).replace(/COUNT\(\*\)/g, 'SUM(_sample_interval)');
         const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql`, {
           method: 'POST', headers: { Authorization: `Bearer ${env.CF_API_TOKEN}` }, body: sql + ' FORMAT JSON',
         });
         if (!r.ok) throw new Error(await r.text());
-        return (await r.json()).data;
+        return (await r.json()).data || [];
       };
-      [rows, refs, total] = await Promise.all([run(q1), run(q2), run(q3)]);
     } else {
-      return json({ error: '集計用のAPIトークンがありません。Cloudflareのシークレットに CF_API_TOKEN を追加してください' }, 500);
+      return json({ error: '集計の設定がありません' }, 500);
     }
+    const any = async qs => { let err; for (const q of qs) { try { return (await run(q)).map(r => Object.values(r)); } catch (e) { err = e; } } throw err; };
+    const [r1, r2, r3] = await Promise.all([any(Q1), any(Q2), any(Q3)]);
+    const rows = r1.map(v => ({ d: String(v[0]), e: String(v[1]), n: Number(v[2]) || 0, u: Number(v[3]) || 0 })).sort((a, b) => a.d < b.d ? -1 : 1);
+    const refs = r2.map(v => ({ r: String(v[0] || '(直接)'), n: Number(v[1]) || 0 })).sort((a, b) => b.n - a.n).slice(0, 15);
+    const total = [{ u: r3[0] ? Number(r3[0][0]) || 0 : 0 }];
     return json({ since, days, rows, refs, uniques: (total[0] || {}).u || 0 }, 200, { 'cache-control': 'no-store' });
   } catch (e) {
     return json({ error: '集計に失敗しました：' + String(e && e.message || e).slice(0, 200) }, 502);
