@@ -12,5 +12,9 @@
   "routes": [
     { "pattern": "raplab.app", "custom_domain": true }
   ],
+  "analytics_engine_datasets": [
+    { "binding": "EVENTS", "dataset": "raplab_events" }
+  ],
+  "analytics": { "binding": "ANALYTICS_SQL" },
   "observability": { "enabled": true }
 }

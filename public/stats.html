@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RapLab 集計</title>
+<style>
+:root{color-scheme:dark;--bg:#121017;--pn:#1b1822;--pn2:#262130;--ln:#332d3f;--ink:#f4f0f8;--mu:#a097b0;--ac:#ff4f5e;--ac2:#3ee0b5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Hiragino Sans",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:0 0 4px}h1 span{color:var(--ac)}
+.sub{color:var(--mu);font-size:13px;margin:0 0 16px}
+form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+input,select,button{font:inherit;color:inherit;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;min-height:42px;padding:0 12px}
+input{flex:1 1 220px}button{background:var(--ac);border:0;color:#fff;font-weight:700}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi div{background:var(--pn);border-radius:14px;padding:14px}
+.kpi b{display:block;font-size:30px;line-height:1.1}.kpi small{color:var(--mu);font-size:12px}
+.card{background:var(--pn);border-radius:14px;padding:14px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
+th,td{padding:7px 8px;border-bottom:1px solid var(--ln);text-align:right}
+th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:500}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.bar span:first-child{width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar i{display:block;height:10px;background:var(--ac2);border-radius:5px}
+#msg{color:#ffb347;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Rap<span>Lab</span> 集計</h1>
+  <p class="sub">匿名の利用データです。人数は端末ごとの数（同じ人でも別の端末なら別に数えます）。</p>
+  <form id="f"><input id="key" type="password" placeholder="管理キー（ADMIN_KEY）" autocomplete="current-password" aria-label="管理キー"><select id="days" aria-label="期間"><option value="7">7日</option><option value="30" selected>30日</option><option value="90">90日</option></select><button>表示</button></form>
+  <p id="msg"></p>
+  <div class="kpi" id="kpi"></div>
+  <div class="card"><h2>日別</h2><div class="scroll"><table id="tbl"></table></div></div>
+  <div class="card"><h2>流入元（訪問回数）</h2><div id="refs"></div></div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLS=[['open','訪問者','u'],['open','訪問回数','n'],['export_video','動画書き出し','n'],['export_wav','音声書き出し','n'],['share_tiktok','TikTok共有','n'],['save_video','動画保存','n'],['yt_search','YouTube検索','n'],['record_vocal','ボーカル録音','n'],['ai_transcribe','AI耳コピ','n'],['song_new','新しい曲','n']];
+try{$('#key').value=localStorage.getItem('raplab-admin')||''}catch(e){}
+async function load(){const key=$('#key').value.trim();if(!key)return;try{localStorage.setItem('raplab-admin',key)}catch(e){}
+  $('#msg').textContent='読み込み中…';
+  let j;try{const r=await fetch(`/api/stats?key=${encodeURIComponent(key)}&days=${$('#days').value}`);j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'エラー')}catch(e){$('#msg').textContent=e.message;return}
+  $('#msg').textContent='';
+  const by={};for(const r of j.rows||[]){(by[r.d]=by[r.d]||{})[r.e]={n:+r.n,u:+r.u}}
+  const days=Object.keys(by).sort().reverse(),sum=(e,k)=>days.reduce((a,d)=>a+((by[d][e]||{})[k]||0),0);
+  $('#kpi').innerHTML=[['期間の訪問者',j.uniques],['訪問回数',sum('open','n')],['動画書き出し',sum('export_video','n')],['TikTok共有',sum('share_tiktok','n')]].map(([l,v])=>`<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
+  $('#tbl').innerHTML='<tr><th>日付</th>'+COLS.map(c=>`<th>${esc(c[1])}</th>`).join('')+'</tr>'+(days.length?days.map(d=>`<tr><td>${esc(d)}</td>${COLS.map(([e,,k])=>`<td>${esc((by[d][e]||{})[k]||0)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${COLS.length+1}">まだデータがありません</td></tr>`);
+  const refs=j.refs||[],mx=Math.max(1,...refs.map(r=>+r.n));
+  $('#refs').innerHTML=refs.length?refs.map(r=>`<div class="bar"><span>${esc(r.r)}</span><i style="width:${(+r.n/mx*60).toFixed(1)}%"></i><span>${esc(r.n)}</span></div>`).join(''):'<p class="sub">まだデータがありません</p>'}
+$('#f').onsubmit=e=>{e.preventDefault();load()};
+if($('#key').value)load();
+}
+</script>
+</body>
+</html>

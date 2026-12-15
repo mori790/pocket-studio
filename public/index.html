@@ -489,6 +489,10 @@ function stripSamples(s){if(!s||s.noSample)return s;
   s.noSample=true;return s}
 /* ---------- マイ曲（曲ごとに保存） ---------- */
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+/* 匿名の利用計測（端末ごとのランダムIDのみ。個人情報は送らない） */
+const AID=(()=>{let a=LS.get('raplab-aid');if(!a){a=Math.random().toString(36).slice(2)+Date.now().toString(36);LS.set('raplab-aid',a)}return a})();
+function track(e){try{if(location.protocol!=='https:')return;let r='';try{const u=new URL(location.href).searchParams.get('utm_source');const rf=document.referrer?new URL(document.referrer).hostname:'';r=u?('utm:'+u):(rf&&rf!==location.hostname?rf.replace(/^www\./,''):'')}catch(_){}
+  const body=JSON.stringify({e,a:AID,r});if(navigator.sendBeacon)navigator.sendBeacon('/api/ev',new Blob([body],{type:'text/plain'}));else fetch('/api/ev',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(_){}}
 const songIdx=()=>{try{return JSON.parse(LS.get('raplab-songs'))||[]}catch(e){return[]}};
 const loadSong=id=>{try{return JSON.parse(LS.get('raplab-song-'+id))}catch(e){return null}};
 let curId=LS.get('raplab-cur'),S=curId?loadSong(curId):null;
@@ -862,7 +866,7 @@ let ySeq=0;
 async function ytSearch(q){q=q.trim();if(!q)return;const my=++ySeq;$('#ytResults').innerHTML='<p class="hint">検索中…</p>';let items;
   try{try{items=await searchViaProxy(q)}catch(e){if(!e.noProxy)throw e;const key=getKey();if(!key){$('#ytResults').innerHTML='<p class="hint">この画面では検索が使えません。raplab.app で開くか、URLを貼ってください。</p>';return}items=await searchViaKey(q,key)}}
   catch(e){if(my===ySeq)$('#ytResults').innerHTML=`<p class="hint">${esc(e.message||'検索できませんでした')}</p>`;return}
-  if(my!==ySeq)return;if(!items.length){$('#ytResults').innerHTML='<p class="hint">見つかりませんでした。</p>';return}
+  if(my!==ySeq)return;track('yt_search');if(!items.length){$('#ytResults').innerHTML='<p class="hint">見つかりませんでした。</p>';return}
   $('#ytResults').innerHTML=`<p class="yrmore"><span>「${esc(q)}」の検索結果　選ぶと動画と配布リンクが出ます</span></p>`+items.map(x=>{const th=/^https:\/\/i\d?\.ytimg\.com\//.test(x.thumb)?x.thumb:'';
     return `<button class="yr${x.id===yt.id?' on':''}" data-id="${esc(x.id)}"><img src="${esc(th)}" alt="" loading="lazy"><span><b>${esc(unent(x.title))}</b><small>${esc(unent(x.channel))}</small></span><i class="ck" aria-hidden="true">✓</i></button>`}).join('')}
 $('#ytResults').onclick=e=>{const b=e.target.closest('.yr');if(!b)return;$$('#ytResults .yr').forEach(x=>x.classList.toggle('on',x===b));ytOpen(b.dataset.id,0,0);setTimeout(()=>$('#ytBox').scrollIntoView({behavior:'smooth',block:'start'}),150)};
@@ -974,7 +978,7 @@ function fitBars(notes){const last=notes.reduce((a,n)=>Math.max(a,n.s+1),0),need
   if(nb>S.bars){S.bars=nb;S.tracks.forEach(t=>{if(t.type==='drums')DK.forEach(k=>{const o=t.steps[k];t.steps[k]=Array.from({length:total()},(_,i)=>o[i]!==undefined?o[i]:o[i%o.length])})})}
   return notes.filter(n=>n.s<total())}
 async function aiFlow(data,mode,label){
-  const raw=await runModel(data);if(!raw)return;let sens='mid',t=null;
+  const raw=await runModel(data);if(!raw)return;track('ai_transcribe');let sens='mid',t=null;
   for(;;){const notes=fitBars(postNotes(raw,mode,sens));
     if(!t)t=newTrack('synth',MODES[mode].preset);t.name=label;t.notes=notes;save();
     const i=await dialog(`<h3>${notes.length}個の音を検出しました</h3><p>「${esc(label)}」トラックに入れました。多すぎ・少なすぎるときは感度を変えて作り直せます（AIは1回で済むのですぐ終わります）。</p>`,[{t:'これでOK',c:'pri'},{t:'少なめ'},{t:'多め'}]);
@@ -1005,17 +1009,75 @@ function wav(buf){const n=buf.length,sr=buf.sampleRate,ab=new ArrayBuffer(44+n*4
   w(0,'RIFF');v.setUint32(4,36+n*4,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,sr,true);v.setUint32(28,sr*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*4,true);
   const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;let o=44;for(let i=0;i<n;i++){let a=Math.max(-1,Math.min(1,L[i])),b=Math.max(-1,Math.min(1,R[i]));v.setInt16(o,a<0?a*32768:a*32767,true);v.setInt16(o+2,b<0?b*32768:b*32767,true);o+=4}
   return new Blob([ab],{type:'audio/wav'})}
+/* 書き出し：音声（WAV）／TikTok用の縦型動画 */
+async function mixdown(loops){ensureCtx();stop();const sr=44100,sd=stepDur(),N=total(),oc=new OfflineAudioContext(2,Math.ceil((N*sd*loops+2.5)*sr),sr),g=build(oc);
+  let t=.05,ab=0;for(let L=0;L<loops;L++)for(let s=0;s<N;s++){playStep(g,s,t,null,ab++);t+=sd}return oc.startRendering()}
+const safeName=s=>(s||'曲').replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'曲';
+async function saveFile(blob,fn){if(DL){try{await DL.save({filename:fn,data:blob})}catch(e){try{await DL.save({filename:fn,data:new Uint8Array(await blob.arrayBuffer())})}catch(e2){toast('保存できませんでした')}}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000)}
+const credits=()=>[...new Set(S.tracks.filter(t=>t.type==='audio'&&t.credit).map(t=>t.credit.split('\n')[0].trim()).filter(Boolean))].join(' / ');
 $('#exportBtn').onclick=async()=>{
-  const sec=curSec(),vl=Math.max(1,Math.ceil(sec.bars/S.bars));
-  const i=await dialog(`<h3>WAVで書き出し</h3><p>どの長さで書き出しますか？「${esc(sec.name)}」の長さなら、ボーカルのテイクも最後まで入ります。</p>`,[{t:`${esc(sec.name)}（${sec.bars}小節）`,c:'pri'},{t:'ループ×2'},{t:'ループ×4'},{t:'やめる'}]);if(i===3)return;
-  ensureCtx();stop();toast('書き出し中…');
-  const loops=[vl,2,4][i],sr=44100,sd=stepDur(),N=total(),oc=new OfflineAudioContext(2,Math.ceil((N*sd*loops+2.5)*sr),sr),g=build(oc);
-  let t=.05,ab=0;for(let L=0;L<loops;L++)for(let s=0;s<N;s++){playStep(g,s,t,null,ab++);t+=sd}
-  let blob;try{blob=wav(await oc.startRendering())}catch(e){toast('書き出しに失敗しました');return}
-  const url=URL.createObjectURL(blob),fn=(S.name||'曲').replace(/[^\p{L}\p{N} _.-]/gu,'')+'.wav';
-  const j=await dialog(`<h3>できあがり</h3><p>${esc(fn)}（${(blob.size/1048576).toFixed(1)}MB）</p><audio controls src="${url}"></audio>${DL?'':'<p>この表示では保存ボタンが使えません。claude.aiでこのページを開くと保存できます。</p>'}`,DL?[{t:'端末に保存',c:'pri'},{t:'閉じる'}]:[{t:'閉じる'}]);
-  if(DL&&j===0){try{await DL.save({filename:fn,data:blob})}catch(e){try{await DL.save({filename:fn,data:new Uint8Array(await blob.arrayBuffer())})}catch(e2){toast('保存できませんでした')}}}
-};
+  const k=await dialog('<h3>書き出し</h3><p>何を書き出しますか？</p>',[{t:'TikTok用の動画（縦型）',c:'pri'},{t:'音声ファイル（WAV）'},{t:'やめる'}]);if(k===2)return;
+  const sec=curSec(),vl=Math.max(1,Math.ceil(sec.bars/S.bars)),bd=16*stepDur();
+  const i=await dialog(`<h3>長さを選ぶ</h3><p>「${esc(sec.name)}」の長さなら、ボーカルのテイクと歌詞が最後まで入ります。</p>`,[{t:`${esc(sec.name)}（${(vl*S.bars*bd).toFixed(0)}秒）`,c:'pri'},{t:`ループ×2（${(2*S.bars*bd).toFixed(0)}秒）`},{t:`ループ×4（${(4*S.bars*bd).toFixed(0)}秒）`},{t:'やめる'}]);if(i===3)return;
+  const loops=[vl,2,4][i];
+  if(k===1){toast('書き出し中…');let blob;try{blob=wav(await mixdown(loops))}catch(e){toast('書き出しに失敗しました');return}track('export_wav');
+    const url=URL.createObjectURL(blob),fn=safeName(S.name)+'.wav';
+    const j=await dialog(`<h3>できあがり</h3><p>${esc(fn)}（${(blob.size/1048576).toFixed(1)}MB）</p><audio controls src="${url}"></audio>`,[{t:'端末に保存',c:'pri'},{t:'閉じる'}]);if(j===0)saveFile(blob,fn);return}
+  makeVideo(loops)};
+
+/* ---------- TikTok用の縦型動画 ---------- */
+function wrapText(x,text,maxW,maxLines){const out=[];let cur='';for(const ch of text){if(x.measureText(cur+ch).width>maxW&&cur){out.push(cur);cur=ch.trim()?ch:''}else cur+=ch}if(cur)out.push(cur);
+  if(out.length>maxLines){out.length=maxLines;out[maxLines-1]=out[maxLines-1].slice(0,-1)+'…'}return out}
+function drawFrame(x,W,H,t,dur,sec,freq,cred){const bd=16*stepDur(),bar=Math.floor(t/bd),FONT='"Zen Kaku Gothic New","Hiragino Sans",sans-serif';
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1d1027');g.addColorStop(1,'#0c0a11');x.fillStyle=g;x.fillRect(0,0,W,H);
+  const glow=(cx,cy,r,c)=>{const rg=x.createRadialGradient(cx,cy,0,cx,cy,r);rg.addColorStop(0,c);rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(0,0,W,H)};
+  const lv=freq?freq.slice(0,24).reduce((a,b)=>a+b,0)/24/255:0;glow(W*.2,H*.28,420+lv*120,'rgba(255,79,94,.28)');glow(W*.85,H*.72,380,'rgba(62,224,181,.16)');
+  /* ロゴと曲名 */
+  x.fillStyle='#ff4f5e';rr(x,48,64,44,44,12);x.fill();x.fillStyle='#fff';x.font=`700 30px ${FONT}`;x.textBaseline='middle';x.fillText('Rap',104,87);x.fillStyle='#ff4f5e';x.fillText('Lab',104+x.measureText('Rap').width,87);
+  x.fillStyle='#fff';x.beginPath();x.arc(70,80,7,Math.PI,0);x.lineTo(77,92);x.arc(70,92,7,0,Math.PI);x.closePath();x.fill();
+  x.textBaseline='alphabetic';x.font=`700 54px ${FONT}`;x.fillStyle='#fff';wrapText(x,S.name||'無題の曲',W-96,2).forEach((l,k)=>x.fillText(l,48,200+k*66));
+  /* 歌詞（今の小節と次の小節） */
+  const ln=k=>(sec.lines[(bar+k)%sec.bars]||'').trim();const cur=ln(0),nxt=ln(1);
+  x.textAlign='center';
+  if(cur){x.font=`700 62px ${FONT}`;const L=wrapText(x,cur,W-90,3),y0=600-(L.length-1)*38;x.shadowColor='rgba(255,79,94,.6)';x.shadowBlur=24;x.fillStyle='#fff';L.forEach((l,k)=>x.fillText(l,W/2,y0+k*76));x.shadowBlur=0}
+  if(nxt){x.font=`500 34px ${FONT}`;x.fillStyle='rgba(244,240,248,.45)';wrapText(x,nxt,W-120,2).forEach((l,k)=>x.fillText(l,W/2,790+k*46))}
+  x.textAlign='left';
+  /* 音に合わせて動くバー */
+  const NB=40,bw=(W-96)/NB,base=1060;
+  for(let b=0;b<NB;b++){const v=freq?freq[Math.floor(b*freq.length*.7/NB)]/255:0,hh=8+v*190;const gg=x.createLinearGradient(0,base-hh,0,base);gg.addColorStop(0,'#ff4f5e');gg.addColorStop(1,'#3ee0b5');x.fillStyle=gg;rr(x,48+b*bw+2,base-hh,bw-4,hh,4);x.fill()}
+  /* 進み具合 */
+  x.fillStyle='rgba(255,255,255,.15)';rr(x,48,1096,W-96,6,3);x.fill();x.fillStyle='#fff';rr(x,48,1096,Math.max(6,(W-96)*Math.min(1,t/dur)),6,3);x.fill();
+  x.font=`500 22px Outfit,${FONT}`;x.fillStyle='rgba(244,240,248,.6)';x.fillText(`${sec.name}  ${bar%sec.bars+1}/${sec.bars}`,48,1140);
+  /* クレジットと表記 */
+  if(cred){x.font=`500 24px ${FONT}`;x.fillStyle='rgba(244,240,248,.75)';wrapText(x,'♪ '+cred,W-96,2).forEach((l,k)=>x.fillText(l,48,1186+k*32))}
+  x.font=`700 24px Outfit,${FONT}`;x.fillStyle='#ff4f5e';x.textAlign='right';x.fillText('raplab.app で作成',W-48,1248);x.textAlign='left'}
+async function makeVideo(loops){
+  const cv=document.createElement('canvas');if(!window.MediaRecorder||!cv.captureStream){await dialog('<h3>この端末では動画を作れません</h3><p>ブラウザが動画の録画に対応していません。音声ファイル（WAV）で書き出してください。</p>',[{t:'閉じる'}]);return}
+  busy('音を準備しています',null);$('#dlgBody h3').textContent='動画を作っています';
+  let buf;try{buf=await mixdown(loops)}catch(e){$('#dlg').hidden=true;toast('書き出しに失敗しました');return}
+  try{await document.fonts.load('700 62px "Zen Kaku Gothic New"')}catch(e){}
+  const W=720,H=1280;cv.width=W;cv.height=H;const x=cv.getContext('2d'),sec=curSec(),cred=credits();
+  const dest=ctx.createMediaStreamDestination(),an=ctx.createAnalyser();an.fftSize=256;an.smoothingTimeConstant=.75;const src=ctx.createBufferSource();src.buffer=buf;src.connect(an);an.connect(dest);
+  const freq=new Uint8Array(an.frequencyBinCount),dur=loops*total()*stepDur()+.8;
+  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  drawFrame(x,W,H,0,dur,sec,null,cred);
+  const stream=new MediaStream([...cv.captureStream(30).getVideoTracks(),...dest.stream.getAudioTracks()]);
+  let mr;try{mr=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:4e6,audioBitsPerSecond:192e3}:{})}catch(e){$('#dlg').hidden=true;toast('この端末では動画を作れません');return}
+  const ch=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};const done=new Promise(r=>mr.onstop=r);
+  mr.start(250);const t0=ctx.currentTime+.15;src.start(t0);let lastP=-1;
+  const iv=setInterval(()=>{const t=Math.max(0,ctx.currentTime-t0);an.getByteFrequencyData(freq);drawFrame(x,W,H,t,dur,sec,freq,cred);
+    const p=Math.min(1,t/dur);if(p-lastP>.02){lastP=p;busy(`動画を作っています（${Math.ceil(dur-t)}秒）…この画面を開いたままにしてください`,p);$('#dlgBody h3').textContent='動画を作っています'}
+    if(t>=dur){clearInterval(iv);mr.stop()}},1000/30);
+  await done;stream.getTracks().forEach(t=>t.stop());$('#dlg').hidden=true;
+  const type=(mr.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm',blob=new Blob(ch,{type}),fn=safeName(S.name)+'.'+ext,file=new File([blob],fn,{type});track('export_video');
+  const url=URL.createObjectURL(blob),cap=`${S.name} #RapLab #日本語ラップ #ラップ`+(cred?`\n♪ ${cred}`:'');
+  for(;;){const j=await dialog(`<h3>動画ができました</h3><video src="${url}" controls playsinline style="display:block;max-height:46vh;max-width:100%;margin:0 auto 10px;border-radius:12px;background:#000"></video><p>${esc(fn)}（${(blob.size/1048576).toFixed(1)}MB）。投稿するときは、キャプションにビートのクレジットも入れてください。</p>`,[{t:'TikTokに投稿',c:'pri'},{t:'端末に保存'},{t:'キャプションをコピー'},{t:'閉じる'}]);
+    if(j===0){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:S.name,text:cap});track('share_tiktok');continue}catch(e){if(e.name==='AbortError')continue}}
+      await saveFile(blob,fn);track('save_video');await dialog('<h3>動画を保存しました</h3><p>この端末では共有メニューから直接TikTokに送れないため、ファイルとして保存しました。スマホならTikTokアプリの「＋」→「アップロード」から、パソコンならTikTokのアップロード画面から選んでください。</p><p><a href="https://www.tiktok.com/upload" target="_blank" rel="noopener">TikTokのアップロード画面を開く</a></p>',[{t:'OK'}]);continue}
+    if(j===1){await saveFile(blob,fn);track('save_video');continue}
+    if(j===2){try{await navigator.clipboard.writeText(cap);toast('キャプションをコピーしました')}catch(e){toast('コピーできませんでした')}continue}
+    break}}
 
 /* ---------- リリック（小節作詞・韻） ---------- */
 const SMALLK={'ャ':'a','ュ':'u','ョ':'o','ァ':'a','ィ':'i','ゥ':'u','ェ':'e','ォ':'o','ヮ':'a'};
@@ -1111,7 +1173,7 @@ $('#lyrRec').onclick=async()=>{ensureCtx();const sec=curSec(),sd=stepDur(),dur=s
   headAbs=0;mr.start();play();toast('録音中… 光っている小節を歌ってください');
   await new Promise(r=>setTimeout(r,(dur+.25)*1000));await new Promise(r=>{mr.onstop=r;mr.stop()});stop();st.getTracks().forEach(t=>t.stop());
   try{const ab=await new Blob(ch).arrayBuffer(),keep=ab.slice(0),buf=await decode(ab),id='a'+(uid++);buffers[id]=buf;idbDo('readwrite',s=>s.put(keep,id));
-    const n=S.tracks.filter(t=>t.song).length+1;const t=newTrack('audio',null,{audio:id,name:`Vocal ${n}（${sec.name}）`,song:true,a:0,b:buf.duration,rv:false,rate:1,loop:false,vol:1});
+    track('record_vocal');const n=S.tracks.filter(t=>t.song).length+1;const t=newTrack('audio',null,{audio:id,name:`Vocal ${n}（${sec.name}）`,song:true,a:0,b:buf.duration,rv:false,rate:1,loop:false,vol:1});
     go('lyric');const j=await dialog(`<h3>テイク${n}を録りました</h3><p>「トラック」画面に入りました。そのまま聴いてみますか？声がビートより遅れて聞こえるときは、トラック画面でテイクを開き「開始」を少し後ろにずらすと合います。</p>`,[{t:'聴く',c:'pri'},{t:'あとで'}]);if(j===0)play()}
   catch(e){toast('録音を読み込めませんでした')}};
 
@@ -1125,7 +1187,7 @@ function renderSongs(){flush();const L=songIdx();
 async function openSong(id){flush();const s=loadSong(id);if(!s){toast('この曲を開けませんでした');return}stop();headAbs=0;edKill();S=s;curId=id;LS.set('raplab-cur',id);
   if(!S.lyr||!Array.isArray(S.lyr.secs)||!S.lyr.secs.length)S.lyr=defLyr();S.lyr.cur=Math.min(S.lyr.cur||0,S.lyr.secs.length-1);
   if(ctx){try{G.master.disconnect()}catch(e){}G=build(ctx)}rdCache.clear();ed.id=null;panelMode='edit';renderAll();$('#songs').hidden=true;await loadBuffers();renderAll();writeSong()}
-function newSong(){flush();stop();headAbs=0;edKill();S=defaults();S.lyr=defLyr();curId=null;if(ctx){try{G.master.disconnect()}catch(e){}G=build(ctx)}ed.id=null;panelMode='edit';writeSong();renderAll();$('#songs').hidden=true;toast('新しい曲を作りました')}
+function newSong(){track('song_new');flush();stop();headAbs=0;edKill();S=defaults();S.lyr=defLyr();curId=null;if(ctx){try{G.master.disconnect()}catch(e){}G=build(ctx)}ed.id=null;panelMode='edit';writeSong();renderAll();$('#songs').hidden=true;toast('新しい曲を作りました')}
 $('#songsBtn').onclick=()=>{renderSongs();$('#songs').hidden=false};
 $('#songClose').onclick=()=>{$('#songs').hidden=true};
 $('#songNew').onclick=newSong;
@@ -1154,7 +1216,7 @@ $('#layBtn').onclick=()=>setLay(LAY[$('#app').dataset.lay||'n'][0]);
 $('#mvol').oninput=e=>{S.master=+e.target.value;mixAll();save()};
 function renderAll(){$('#pname').value=S.name;$('#bpm').value=S.bpm;$('#bars').value=S.bars;$('#metro').classList.toggle('on',!!S.metro);$('#mvol').value=S.master;renderStudio();go(panelMode==='edit'?'edit':panelMode)}
 setLay('n');
-renderAll();
+renderAll();track('open');
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 }
 </script>
