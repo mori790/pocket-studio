@@ -12,9 +12,6 @@
   "routes": [
     { "pattern": "raplab.app", "custom_domain": true }
   ],
-  "analytics_engine_datasets": [
-    { "binding": "EVENTS", "dataset": "raplab_events" }
-  ],
   "vars": { "CF_ACCOUNT_ID": "4588053f79ada7bb0f5557e359909af4" },
   "observability": { "enabled": true }
 }
