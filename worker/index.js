@@ -9,6 +9,7 @@ export default {
     if (url.pathname === '/api/yt') return youtube(request, env, ctx, url);
     if (url.pathname === '/api/ytsearch') return ytsearch(request, env, ctx, url);
     if (url.pathname === '/api/ev') return trackEvent(request, env, url);
+    if (url.pathname === '/api/health') return json({ ok: true, events: !!env.EVENTS, stats: !!(env.ADMIN_KEY && env.CF_API_TOKEN) }, 200, { 'cache-control': 'no-store' });
     if (url.pathname === '/api/stats') return stats(request, env, url);
     if (url.pathname.startsWith('/api/')) return json({ error: 'not found' }, 404);
     return env.ASSETS.fetch(request);
