@@ -169,6 +169,18 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 .rk{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .rk button{flex:1 1 150px}
 .rs{background:var(--pn);border-radius:16px;padding:14px;margin-top:14px}
+/* 韻サーチは歌詞の横に縦長で置く（それぞれ別にスクロール） */
+#v-lyric.on{overflow:hidden;padding-bottom:0}
+.lyrWrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,34%);gap:10px;flex:1 1 auto;min-height:0;height:100%}
+.lyrMain{overflow:auto;min-width:0;padding-bottom:16px}
+.lyrWrap .rs{margin-top:0;overflow:auto;min-height:0;padding:10px;display:flex;flex-direction:column;border-radius:14px}
+.lyrWrap .rs h4{flex-wrap:wrap;gap:2px 8px;font-size:15px}
+.lyrWrap .rsin{flex-direction:column;gap:6px}
+.lyrWrap .rsin button{min-height:40px}
+.lyrWrap #rsInfo{font-size:12px}
+.lyrWrap #rsOut .chips{display:flex;flex-direction:column;gap:6px}
+.lyrWrap #rsOut .chips>*{width:100%;justify-content:flex-start;text-align:left}
+@media (max-width:520px){.lyrWrap .sbar{flex-wrap:wrap}.lyrWrap .sbar .nm{flex:1 1 100%;min-width:0}.lyrWrap .sbar select{flex:1 1 auto}.lyrWrap{grid-template-columns:minmax(0,1fr) 40%;gap:8px}.lyrWrap .rs h4 small{display:none}.lyrWrap .rsin input{font-size:16px;padding:0 8px}}
 .rs h4{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:8px}
 .rs h4 small{color:var(--mu);font-weight:500;font-size:12px}
 .rsin{display:flex;gap:8px}
@@ -183,6 +195,7 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
 .rsgrp{color:var(--mu);font-size:12px;margin:10px 2px 6px}
 </style>
 <section id="v-lyric" class="view">
+ <div class="lyrWrap"><div class="lyrMain">
   <div class="secs" id="secs"></div>
   <div class="sbar"><input class="nm" id="secName" aria-label="セクション名"><select id="secBars" aria-label="小節数"><option value="4">4小節</option><option value="8">8小節</option><option value="12">12小節</option><option value="16">16小節</option><option value="24">24小節</option><option value="32">32小節</option></select><button id="secDel" class="del" aria-label="セクションを削除">✕</button></div>
   <p class="lhint"><span id="lyrNote"></span><span id="lyrStat" class="num"></span></p>
@@ -192,12 +205,14 @@ svg{width:22px;height:22px;fill:currentColor;display:block}
     <button id="lyrPaste">まとめて貼り付け</button>
     <button id="lyrCopy">歌詞をコピー</button>
   </div>
+ </div>
   <div class="rs">
     <h4>韻サーチ <small>母音が同じ言葉を探します</small></h4>
     <form class="rsin" id="rsForm"><input id="rsQ" placeholder="例：東京、リリック" aria-label="韻を探す言葉" autocomplete="off"><button>探す</button></form>
     <div id="rsInfo">行の右側（文字数）をタップすると、その行の最後の言葉で探します。候補をタップすると、最後に触った行に入ります。</div>
     <div id="rsOut"></div>
   </div>
+ </div>
 </section>
 
 <style>
