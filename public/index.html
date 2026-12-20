@@ -1114,7 +1114,11 @@ function drawFrame(x,W,H,t,dur,sec,freq,cred){const bd=16*stepDur(),bar=Math.flo
   /* ロゴと曲名 */
   x.fillStyle='#ff4f5e';rr(x,48,64,44,44,12);x.fill();x.fillStyle='#fff';x.font=`700 30px ${FONT}`;x.textBaseline='middle';x.fillText('Rap',104,87);x.fillStyle='#ff4f5e';x.fillText('Lab',104+x.measureText('Rap').width,87);
   x.fillStyle='#fff';x.beginPath();x.arc(70,80,7,Math.PI,0);x.lineTo(77,92);x.arc(70,92,7,0,Math.PI);x.closePath();x.fill();
-  x.textBaseline='alphabetic';x.font=`700 54px ${FONT}`;x.fillStyle='#fff';wrapText(x,S.name||'無題の曲',W-96,2).forEach((l,k)=>x.fillText(l,48,200+k*66));
+  x.textBaseline='alphabetic';x.font=`700 54px ${FONT}`;x.fillStyle='#fff';const TL=wrapText(x,S.name||'無題の曲',W-96,2);TL.forEach((l,k)=>x.fillText(l,48,200+k*66));
+  /* アプリのURL：TikTokの文字やボタンに隠れない、曲名のすぐ下に大きめに置く */
+  {x.font=`800 30px Outfit,${FONT}`;const U='raplab.app',uw=x.measureText(U).width,PH=48,PY=200+(TL.length-1)*66+22,PX=48,PW=uw+80;
+   x.fillStyle='#ff4f5e';rr(x,PX,PY,PW,PH,PH/2);x.fill();x.fillStyle='#fff';const mx=PX+28,my=PY+PH/2;x.beginPath();x.arc(mx,my-5,5,Math.PI,0);x.lineTo(mx+5,my+3);x.arc(mx,my+3,5,0,Math.PI);x.closePath();x.fill();x.fillRect(mx-1,my+8,2,5);
+   x.textBaseline='middle';x.fillText(U,PX+50,my+1);x.font=`500 22px ${FONT}`;x.fillStyle='rgba(244,240,248,.75)';x.fillText('で作ったラップ',PX+PW+12,my+1);x.textBaseline='alphabetic'}
   /* 歌詞（Apple Musicの歌詞のように、小節が変わるたびに上へ流れる） */
   const AB=Math.max(1,allBars()),fb=(t/bd)%AB-(S.introBars||0),ci=Math.floor(fb),ft=(fb-ci)*bd,an=Math.min(1,ft/.38),ease=1-Math.pow(1-an,3);
   const ln=i=>i<0?'':(sec.lines[((i%sec.bars)+sec.bars)%sec.bars]||'').trim(),CY=560,SP=150;
@@ -1131,8 +1135,8 @@ function drawFrame(x,W,H,t,dur,sec,freq,cred){const bd=16*stepDur(),bar=Math.flo
   x.fillStyle='rgba(255,255,255,.15)';rr(x,48,1096,W-96,6,3);x.fill();x.fillStyle='#fff';rr(x,48,1096,Math.max(6,(W-96)*Math.min(1,t/dur)),6,3);x.fill();
   x.font=`500 22px Outfit,${FONT}`;x.fillStyle='rgba(244,240,248,.6)';x.fillText(bar<0?`${sec.name}  イントロ`:`${sec.name}  ${bar%sec.bars+1}/${sec.bars}`,48,1140);
   /* クレジットと表記 */
-  if(cred){x.font=`500 24px ${FONT}`;x.fillStyle='rgba(244,240,248,.75)';wrapText(x,'♪ '+cred,W-96,2).forEach((l,k)=>x.fillText(l,48,1186+k*32))}
-  x.font=`700 24px Outfit,${FONT}`;x.fillStyle='#ff4f5e';x.textAlign='right';x.fillText('raplab.app で作成',W-48,1248);x.textAlign='left'}
+  if(cred){x.font=`500 24px ${FONT}`;x.fillStyle='rgba(244,240,248,.75)';wrapText(x,'♪ '+cred,W-96,2).forEach((l,k)=>x.fillText(l,48,1174+k*30))}
+  }
 async function makeVideo(loops){
   const cv=document.createElement('canvas');if(!window.MediaRecorder||!cv.captureStream){await dialog('<h3>この端末では動画を作れません</h3><p>ブラウザが動画の録画に対応していません。音声ファイル（WAV）で書き出してください。</p>',[{t:'閉じる'}]);return}
   busy('音を準備しています',null);$('#dlgBody h3').textContent='動画を作っています';
@@ -1152,7 +1156,7 @@ async function makeVideo(loops){
     if(t>=dur){clearInterval(iv);mr.stop()}},1000/30);
   await done;stream.getTracks().forEach(t=>t.stop());$('#dlg').hidden=true;
   const type=(mr.mimeType||mime||'video/webm').split(';')[0],ext=type.includes('mp4')?'mp4':'webm',blob=new Blob(ch,{type}),fn=safeName(S.name)+'.'+ext,file=new File([blob],fn,{type});track('export_video');
-  const url=URL.createObjectURL(blob),cap=`${S.name} #RapLab #日本語ラップ #ラップ`+(cred?`\n♪ ${cred}`:'');
+  const url=URL.createObjectURL(blob),cap=`${S.name} #RapLab #日本語ラップ #ラップ`+(cred?`\n♪ ${cred}`:'')+`\n作成アプリ：https://raplab.app`;
   for(;;){const j=await dialog(`<h3>動画ができました</h3><video src="${url}" controls playsinline style="display:block;max-height:46vh;max-width:100%;margin:0 auto 10px;border-radius:12px;background:#000"></video><p>${esc(fn)}（${(blob.size/1048576).toFixed(1)}MB）。投稿するときは、キャプションにビートのクレジットも入れてください。</p>`,[{t:'TikTokに投稿',c:'pri'},{t:'端末に保存'},{t:'キャプションをコピー'},{t:'閉じる'}]);
     if(j===0){if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:S.name,text:cap});track('share_tiktok');continue}catch(e){if(e.name==='AbortError')continue}}
       await saveFile(blob,fn);track('save_video');await dialog('<h3>動画を保存しました</h3><p>この端末では共有メニューから直接TikTokに送れないため、ファイルとして保存しました。スマホならTikTokアプリの「＋」→「アップロード」から、パソコンならTikTokのアップロード画面から選んでください。</p><p><a href="https://www.tiktok.com/upload" target="_blank" rel="noopener">TikTokのアップロード画面を開く</a></p>',[{t:'OK'}]);continue}
