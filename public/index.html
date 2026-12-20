@@ -552,7 +552,7 @@ function noiseBuf(c){const b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.get
 function irBuf(c,sec=2.4){const n=Math.floor(c.sampleRate*sec),b=c.createBuffer(2,n,c.sampleRate);for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3.2)}return b}
 function build(c){
   const master=c.createGain(),comp=c.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=4;
-  master.connect(comp);comp.connect(c.destination);
+  const lim=c.createDynamicsCompressor();lim.threshold.value=-1.5;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.002;lim.release.value=.08;master.connect(comp);comp.connect(lim);lim.connect(c.destination);
   const rev=c.createConvolver();rev.buffer=irBuf(c);const ro=c.createGain();ro.gain.value=.7;rev.connect(ro);ro.connect(master);
   const dly=c.createDelay(2),fb=c.createGain(),dIn=c.createGain(),dLp=c.createBiquadFilter();dLp.frequency.value=3000;fb.gain.value=.35;
   dIn.connect(dly);dly.connect(dLp);dLp.connect(fb);fb.connect(dly);dLp.connect(master);
@@ -698,7 +698,7 @@ const ICON={drums:'<svg viewBox="0 0 24 24"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 
 function renderStudio(){if(!S.sel||!trk(S.sel))S.sel=S.tracks[0]?S.tracks[0].id:null;
   $('#lanes').innerHTML=(S.tracks.length?S.tracks.map(t=>`<div class="trk${t.id===S.sel?' sel':''}" data-id="${t.id}" style="--tc:${t.color}">
   <div class="th" data-act="sel" data-id="${t.id}"><div class="tn"><i style="background:${t.color}"></i><span><b>${esc(t.name)}</b><small>${esc(tlabel(t))}</small></span><button class="tmenu" data-act="menu" data-id="${t.id}" aria-label="${esc(t.name)}のメニュー（名前変更・複製・削除）">⋯</button></div>
-  <div class="tc"><button class="ms${t.mute?' on':''}" data-act="mute" data-id="${t.id}" aria-label="ミュート">M</button><button class="ms s${t.solo?' on':''}" data-act="solo" data-id="${t.id}" aria-label="ソロ">S</button><input type="range" min="0" max="1.2" step="0.01" value="${t.vol}" data-vol="${t.id}" aria-label="${esc(t.name)}の音量"></div></div>
+  <div class="tc"><button class="ms${t.mute?' on':''}" data-act="mute" data-id="${t.id}" aria-label="ミュート">M</button><button class="ms s${t.solo?' on':''}" data-act="solo" data-id="${t.id}" aria-label="ソロ">S</button><input type="range" min="0" max="2" step="0.01" value="${t.vol}" data-vol="${t.id}" aria-label="${esc(t.name)}の音量"></div></div>
   <canvas class="lane" data-act="sel" data-id="${t.id}"></canvas></div>`).join(''):'<p class="empty">トラックがありません。「＋ トラックを追加」から始めましょう。</p>')+'<div id="ph"></div>';
   drawLanes();if(!playing)drawHead(headAbs);updEditLbl()}
 function rr(x,X,Y,W,H,r){x.beginPath();if(x.roundRect)x.roundRect(X,Y,W,H,r);else x.rect(X,Y,W,H)}
@@ -830,12 +830,12 @@ function renderKeys(){renderKeysBar();drawRoll();renderKb();scrollRoll()}
 new ResizeObserver(()=>{if(view==='keys')renderKb()}).observe(kb);
 
 /* ---------- mixer ---------- */
-const fmt=(f,v)=>f==='pan'?(Math.abs(v)<.05?'C':(v<0?'L':'R')+Math.round(Math.abs(v)*100)):f==='off'?v.toFixed(2)+'s':Math.round(v*100);
+const fmt=(f,v)=>f==='pan'?(Math.abs(v)<.05?'C':(v<0?'L':'R')+Math.round(Math.abs(v)*100)):f==='off'?v.toFixed(2)+'s':f==='vol'?Math.round(v*100)+'%':Math.round(v*100);
 const sl=(f,lab,v,mn,mx,stp)=>`<label>${lab}<input type="range" min="${mn}" max="${mx}" step="${stp}" data-f="${f}" value="${v}"><output>${fmt(f,+v)}</output></label>`;
 function renderMix(){
   $('#mixList').innerHTML=`<div class="mc master" data-id="master"><div class="mh"><b style="flex:1">マスター</b></div>${sl('master','音量',S.master,0,1.2,.01)}${sl('echo','エコー',S.echo,0,.7,.01)}</div>`+
   S.tracks.map(t=>`<div class="mc" data-id="${t.id}" style="--tc:${t.color}"><div class="mh"><input class="nm" data-f="name" value="${esc(t.name)}" aria-label="トラック名"><button class="ms${t.mute?' on':''}" data-act="mute">M</button><button class="ms s${t.solo?' on':''}" data-act="solo">S</button><button class="del" data-act="del" aria-label="削除">✕</button></div>
-  ${sl('vol','音量',t.vol,0,1.2,.01)}${sl('pan','左右',t.pan,-1,1,.01)}${sl('rev','リバーブ',t.rev,0,1,.01)}
+  ${sl('vol','音量',t.vol,0,2,.01)}${sl('pan','左右',t.pan,-1,1,.01)}${sl('rev','リバーブ',t.rev,0,1,.01)}
   ${t.type==='audio'?(buffers[t.audio]?`<button data-act="edit" style="width:100%;margin-top:4px">波形を編集（区間・逆再生・速度）</button>`:'<p class="warn">音声データがありません。もう一度読み込んでください。</p>'):''}</div>`).join('');
 }
 $('#mixList').oninput=e=>{const f=e.target.dataset.f;if(!f||f==='name')return;const id=e.target.closest('.mc').dataset.id,v=+e.target.value;e.target.nextElementSibling.textContent=fmt(f,v);
