@@ -499,8 +499,10 @@ function stripSamples(s){if(!s||s.noSample)return s;
 /* ---------- マイ曲（曲ごとに保存） ---------- */
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v);return true}catch(e){return false}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 /* 匿名の利用計測（端末ごとのランダムIDのみ。個人情報は送らない） */
+try{const q=new URL(location.href).searchParams.get('me');if(q==='1')LS.set('raplab-me','1');else if(q==='0')LS.del('raplab-me')}catch(_){}
 const AID=(()=>{let a=LS.get('raplab-aid');if(!a){a=Math.random().toString(36).slice(2)+Date.now().toString(36);LS.set('raplab-aid',a)}return a})();
-function track(e){try{if(location.protocol!=='https:')return;let r='';try{const u=new URL(location.href).searchParams.get('utm_source');const rf=document.referrer?new URL(document.referrer).hostname:'';r=u?('utm:'+u):(rf&&rf!==location.hostname?rf.replace(/^www\./,''):'')}catch(_){}
+{let n=0,tm=0;const br=document.querySelector('.brand');if(br)br.addEventListener('click',()=>{clearTimeout(tm);tm=setTimeout(()=>n=0,1500);if(++n>=5){n=0;const on=LS.get('raplab-me')==='1';on?LS.del('raplab-me'):LS.set('raplab-me','1');toast(on?'この端末を集計に入れるように戻しました':'この端末は今後、訪問者の集計に入れません')}})}
+function track(e){try{if(location.protocol!=='https:'||LS.get('raplab-me')==='1')return;let r='';try{const u=new URL(location.href).searchParams.get('utm_source');const rf=document.referrer?new URL(document.referrer).hostname:'';r=u?('utm:'+u):(rf&&rf!==location.hostname?rf.replace(/^www\./,''):'')}catch(_){}
   const body=JSON.stringify({e,a:AID,r});if(navigator.sendBeacon)navigator.sendBeacon('/api/ev',new Blob([body],{type:'text/plain'}));else fetch('/api/ev',{method:'POST',body,keepalive:true}).catch(()=>{})}catch(_){}}
 const songIdx=()=>{try{return JSON.parse(LS.get('raplab-songs'))||[]}catch(e){return[]}};
 const loadSong=id=>{try{return JSON.parse(LS.get('raplab-song-'+id))}catch(e){return null}};

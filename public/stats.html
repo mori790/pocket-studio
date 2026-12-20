@@ -35,6 +35,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:500
   <h1>Rap<span>Lab</span> 集計</h1>
   <p class="sub">匿名の利用データです。人数は端末ごとの数（同じ人でも別の端末なら別に数えます）。</p>
   <form id="f"><input id="key" type="password" placeholder="管理キー（ADMIN_KEY）" autocomplete="current-password" aria-label="管理キー"><select id="days" aria-label="期間"><option value="7">7日</option><option value="30" selected>30日</option><option value="90">90日</option></select><button>表示</button></form>
+  <p class="sub" id="meBox"><label><input type="checkbox" id="meChk"> この端末（このブラウザ）を集計に入れない</label> <span id="meSt"></span><br><small>スマホのホーム画面に追加したアプリは保存場所が別なので、そちらはアプリの「RapLab」ロゴを5回タップして切り替えてください。</small></p>
   <p id="msg"></p>
   <div class="kpi" id="kpi"></div>
   <div class="card"><h2>日別</h2><div class="scroll"><table id="tbl"></table></div></div>
@@ -45,6 +46,9 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mu);font-weight:500
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const COLS=[['open','訪問者','u'],['open','訪問回数','n'],['export_video','動画書き出し','n'],['export_wav','音声書き出し','n'],['share_tiktok','TikTok共有','n'],['save_video','動画保存','n'],['yt_search','YouTube検索','n'],['record_vocal','ボーカル録音','n'],['ai_transcribe','AI耳コピ','n'],['song_new','新しい曲','n']];
 try{$('#key').value=localStorage.getItem('raplab-admin')||''}catch(e){}
+const meSync=()=>{let on=false;try{on=localStorage.getItem('raplab-me')==='1'}catch(e){}$('#meChk').checked=on;$('#meSt').textContent=on?'✓ この端末は数えていません':'（いまは数えています）'};
+$('#meChk').onchange=e=>{try{e.target.checked?localStorage.setItem('raplab-me','1'):localStorage.removeItem('raplab-me')}catch(_){}meSync()};
+try{if(!localStorage.getItem('raplab-me-asked')){localStorage.setItem('raplab-me','1');localStorage.setItem('raplab-me-asked','1')}}catch(e){}meSync();
 async function load(){const key=$('#key').value.trim();if(!key)return;try{localStorage.setItem('raplab-admin',key)}catch(e){}
   $('#msg').textContent='読み込み中…';
   let j;try{const r=await fetch(`/api/stats?key=${encodeURIComponent(key)}&days=${$('#days').value}`);j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'エラー')}catch(e){$('#msg').textContent=e.message;return}
